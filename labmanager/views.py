@@ -340,6 +340,7 @@ def job_edit(request, pk):
                                     "reference_procedure",
                                     "uuc_full_scale",
                                     "uuc_unit",
+                                    "pressure_media",
                                 ]
                             )
 
@@ -351,6 +352,7 @@ def job_edit(request, pk):
                     job.line_items.all().order_by("id")
                 ):
                     line_item.assign_certificates()
+                    line_item.sync_pressure_media()
 
             messages.success(
                 request,

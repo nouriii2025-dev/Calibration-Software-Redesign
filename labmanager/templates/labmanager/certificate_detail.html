@@ -121,6 +121,7 @@
         <div>
             <label>Pressure Media</label>
             {{ cert_form.pressure_media }}
+            <small class="muted">Set by the Lab Head when the job was assigned.</small>
         </div>
     </div>
 </div>
@@ -148,7 +149,12 @@
         <div class="row">
             <div>
                 <label>Lab Temperature</label>
-                {{ cert_form.lab_temperature }}
+                <div class="temp-range">
+                    {{ cert_form.lab_temperature_start }}
+                    <span>to</span>
+                    {{ cert_form.lab_temperature_end }}
+                </div>
+                <p class="form-error" id="lab-temp-error" {% if not cert_form.lab_temperature_start.errors and not cert_form.lab_temperature_end.errors %}hidden{% endif %}>{% for e in cert_form.lab_temperature_start.errors %}{{ e }}{% empty %}{% for e in cert_form.lab_temperature_end.errors %}{{ e }}{% endfor %}{% endfor %}</p>
             </div>
             <div>
                 <label>Lab Humidity</label>
@@ -167,6 +173,7 @@
             <div>
                 <label>Temperature Variation</label>
                 {{ cert_form.temperature_variation }}
+                <small class="muted">Calculated automatically from Lab Temperature Start and End.</small>
             </div>
         </div>
         <label>Condition Notes</label>
@@ -1346,6 +1353,103 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
 });
+</script>
+<script>
+// Lab temperature: Start and End must be within ±1 °C of each other.
+// While they are not, highlight both inputs in red and block every action.
+(function () {
+    const startInput = document.querySelector('[name="lab_temperature_start"]');
+    const endInput = document.querySelector('[name="lab_temperature_end"]');
+    const errorBox = document.getElementById("lab-temp-error");
+    const differenceInput = document.querySelector('[name="temperature_variation"]');   // NEW
+    let derived = startInput && endInput &&                                              // NEW
+        (startInput.value !== "" || endInput.value !== "");
+    const form = startInput ? startInput.closest("form") : null;
+    if (!startInput || !endInput || !form) return;
+
+    const MAX_DIFF = 1;
+    const MESSAGE = "Start and End lab temperature must be within ±1 °C of each other.";
+
+    function blockedControls() {
+        return form.querySelectorAll(
+            'button[type="submit"], input[type="submit"], a[href*="uncertainty"], a[href*="print"], a[href*="export"]'
+        );
+    }
+
+    function isOutOfRange() {
+        if (startInput.value === "" || endInput.value === "") return false;
+        const start = parseFloat(startInput.value);
+        const end = parseFloat(endInput.value);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+        // round to avoid float noise such as 23.1 - 22.1 = 1.0000000000000002
+        return Math.abs(Math.round((end - start) * 100) / 100) > MAX_DIFF;
+    }
+
+    function updateDifference(bad) {
+        if (!differenceInput) return;
+        const start = parseFloat(startInput.value);
+        const end = parseFloat(endInput.value);
+        if (Number.isFinite(start) && Number.isFinite(end)) {
+            derived = true;
+            differenceInput.value =
+                (Math.abs(Math.round((end - start) * 100) / 100)).toFixed(1);
+        } else if (derived) {
+            differenceInput.value = "";
+        }
+        differenceInput.classList.toggle("temp-invalid", bad);
+    }
+
+    function validate() {
+        const bad = isOutOfRange();
+        updateDifference(bad);
+        [startInput, endInput].forEach(function (el) {
+            el.classList.toggle("temp-invalid", bad);
+            el.setAttribute("aria-invalid", bad ? "true" : "false");
+        });
+
+        if (errorBox) {
+            errorBox.hidden = !bad;
+            if (bad) errorBox.textContent = MESSAGE;
+        }
+
+        blockedControls().forEach(function (el) {
+            if (bad) {
+                el.setAttribute("aria-disabled", "true");
+                el.classList.add("is-blocked");
+                if (el.tagName === "BUTTON" || el.tagName === "INPUT") el.disabled = true;
+            } else {
+                el.removeAttribute("aria-disabled");
+                el.classList.remove("is-blocked");
+                if (el.tagName === "BUTTON" || el.tagName === "INPUT") el.disabled = false;
+            }
+        });
+
+        return !bad;
+    }
+
+    [startInput, endInput].forEach(function (el) {
+        el.addEventListener("input", validate);
+        el.addEventListener("change", validate);
+    });
+
+    form.addEventListener("submit", function (e) {
+        if (!validate()) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            startInput.focus();
+        }
+    }, true);
+
+    document.addEventListener("click", function (e) {
+        const link = e.target.closest("a.is-blocked");
+        if (link) {
+            e.preventDefault();
+            startInput.focus();
+        }
+    });
+
+    validate();
+})();
 </script>
 
 {% endblock %}

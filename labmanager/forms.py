@@ -4,7 +4,7 @@ from django.forms import inlineformset_factory
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet
 from .models import *
-
+from decimal import Decimal
 
 class SignUpForm(UserCreationForm):
     role = forms.ChoiceField(choices=User.Role.choices)
@@ -25,14 +25,6 @@ class SignUpForm(UserCreationForm):
         return user
 
 
-# class JobForm(forms.ModelForm):
-#     class Meta:
-#         model = Job
-#         fields = ["customer_name", "customer_address", "po_number", "quantity", "committed_date"]
-#         widgets = {
-#             "customer_address": forms.Textarea(attrs={"rows": 2}),
-#             "committed_date": forms.DateInput(attrs={"type": "date"}),
-#         }
 class JobForm(forms.ModelForm):
 
     class Meta:
@@ -103,6 +95,7 @@ class JobLineItemForm(forms.ModelForm):
             "calibration_validity_unit",
             "reference_procedure",
             "calibration_traceability",
+            "pressure_media",
         ]
 
         widgets = {
@@ -134,6 +127,11 @@ class JobLineItemForm(forms.ModelForm):
 
         self.fields["assigned_to"].queryset = (
             User.objects.filter(role=User.Role.TECHNICIAN)
+        )
+
+        self.fields["pressure_media"].required = True
+        self.fields["pressure_media"].choices = (
+            [("", "Select")] + list(PRESSURE_MEDIA_CHOICES)
         )
 
         for f in self.fields.values():
@@ -230,12 +228,21 @@ class CertificateForm(forms.ModelForm):
         required=False,
     )
 
+    # Read-only: calculated from Lab Temperature Start / End on save.
+    temperature_variation = forms.CharField(
+        label="Temperature Difference",
+        required=False,
+        disabled=True,
+        widget=forms.TextInput(attrs={"readonly": "readonly"}),
+    )
+
     pressure_media = forms.ChoiceField(
         choices=[
             ("Pneumatic", "Pneumatic"),
             ("Hydraulic", "Hydraulic"),
         ],
         required=False,
+        disabled=True,
     )
 
     class Meta:
@@ -255,7 +262,8 @@ class CertificateForm(forms.ModelForm):
             "working_standard_name",
             "working_standard_serial",
             "working_standard_certificate_no",
-            "lab_temperature",
+            "lab_temperature_start",
+            "lab_temperature_end",
             "lab_humidity",
             "ambient_pressure",
             "reference_procedure",
@@ -280,7 +288,51 @@ class CertificateForm(forms.ModelForm):
             "uuc_full_scale": forms.NumberInput(
                 attrs={"step": "any"}
             ),
+            "lab_temperature_start": forms.NumberInput(
+                attrs={"step": "0.1", "placeholder": "Start"}
+            ),
+            "lab_temperature_end": forms.NumberInput(
+                attrs={"step": "0.1", "placeholder": "End"}
+            ),
         }
+
+    MAX_LAB_TEMPERATURE_DIFFERENCE = Decimal("1")
+
+    def clean(self):
+        cleaned = super().clean()
+
+        start = cleaned.get("lab_temperature_start")
+        end = cleaned.get("lab_temperature_end")
+
+        if (start is None) != (end is None):
+            missing = (
+                "lab_temperature_end" if end is None
+                else "lab_temperature_start"
+            )
+            if missing not in self.errors:
+                self.add_error(
+                    missing,
+                    "Enter both the Start and End lab temperature."
+                )
+        elif start is None and end is None:
+            # Both cleared: drop the derived mean too (only when it came
+            # from a previous Start/End pair, never a legacy value).
+            if (
+                self.initial.get("lab_temperature_start") is not None
+                or self.initial.get("lab_temperature_end") is not None
+            ):
+                self.instance.lab_temperature = ""
+                cleaned["temperature_variation"] = ""   
+        else:
+            if abs(end - start) > self.MAX_LAB_TEMPERATURE_DIFFERENCE:
+                message = (
+                    "Start and End lab temperature must be within ±1 °C "
+                    "of each other."
+                )
+                self.add_error("lab_temperature_start", message)
+                self.add_error("lab_temperature_end", message)
+
+        return cleaned
 
     def clean_device_ratio(self):
         value = (self.cleaned_data.get("device_ratio") or "").replace(" ", "")
