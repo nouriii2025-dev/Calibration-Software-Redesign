@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 import math
 from .forms import *
 from .models import *
+from .reference_standards import REFERENCE_STANDARDS
 from datetime import timedelta
 import calendar
 from .excel_export import export_certificate_to_excel
@@ -700,6 +701,13 @@ def certificate_detail(request, pk):
                 result_instance.save()
 
             # =========================================================
+            # AUTO-CALCULATE MEAN, DEVIATION AND EXPANDED UNCERTAINTY
+            # =========================================================
+
+            for warning in recalculate_certificate_results(certificate):
+                messages.warning(request, warning)
+
+            # =========================================================
             # SAVE BUTTON ACTIONS
             # =========================================================
 
@@ -748,10 +756,7 @@ def certificate_detail(request, pk):
                 f"Certificate {certificate.number} updated."
             )
 
-            return redirect(
-                "job_detail",
-                pk=certificate.job_id
-            )
+            return redirect("certificate_detail",pk=certificate.pk)
 
         else:
             # ---------------------------------------------------------
@@ -775,6 +780,7 @@ def certificate_detail(request, pk):
             "cert_form": cert_form,
             "result_formset": result_formset,
             "locked": locked,
+            "reference_standards": REFERENCE_STANDARDS,
         },
     )
 
@@ -1213,6 +1219,123 @@ def calculate_uncertainty_for_result(
         "maximum": maximum,
     }
 
+
+def recalculate_certificate_results(certificate):
+    """
+    Recalculate Mean, Deviation and Expanded Uncertainty for EVERY
+    result row of a certificate and store them.
+    If an uncertainty cannot be calculated, the stored value is kept.
+    Returns a list of warning messages.
+    """
+
+    # Same range/unit inheritance the Uncertainty page performs.
+    line_item = certificate.line_item
+
+    if line_item:
+        changed_fields = []
+
+        if (
+            line_item.range_to is not None
+            and certificate.uuc_full_scale != line_item.range_to
+        ):
+            certificate.uuc_full_scale = line_item.range_to
+            changed_fields.append("uuc_full_scale")
+
+        if line_item.unit and certificate.uuc_unit != line_item.unit:
+            certificate.uuc_unit = line_item.unit
+            changed_fields.append("uuc_unit")
+
+        if changed_fields:
+            certificate.save(update_fields=changed_fields)
+
+    # Certificate-level inputs the uncertainty depends on.
+    missing_setup = []
+
+    if certificate.reference_instrument_range is None:
+        missing_setup.append("Reference Instrument Range")
+    if certificate.uuc_full_scale is None:
+        missing_setup.append("UUC Full Scale")
+    if certificate.assumed_resolution is None:
+        missing_setup.append("Resolution / Ratio")
+    if not (certificate.pressure_media or "").strip():
+        missing_setup.append("Pressure Media")
+
+    warnings = []
+    out_of_cmc = []
+    not_numeric = []
+    any_row_needs_uncertainty = False
+
+    for result in certificate.results.all().order_by("id"):
+
+        applied = str(result.applied_value or "").strip()
+        m1 = str(result.upward_reading or "").strip()
+        m2 = str(result.downward_reading or "").strip()
+
+        mean_text = ""
+        deviation_text = ""
+
+        if applied and m1 and m2:
+
+            # ---------------- Mean and Deviation ----------------
+            try:
+                mean_d = (Decimal(m1) + Decimal(m2)) / Decimal("2")
+                deviation_d = Decimal(applied) - mean_d
+
+                mean_text = str(
+                    mean_d.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+                )
+                deviation_text = str(
+                    deviation_d.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+                )
+            except (InvalidOperation, ValueError, TypeError):
+                not_numeric.append(applied)
+
+            # ---------------- Expanded Uncertainty ----------------
+            if mean_text:
+                any_row_needs_uncertainty = True
+
+                calculation = calculate_uncertainty_for_result(
+                    result,
+                    certificate,
+                )
+
+                if calculation is not None:
+                    result.uncertainty = str(
+                        calculation["maximum"].quantize(
+                            Decimal("0.01"),
+                            rounding=ROUND_HALF_UP,
+                        )
+                    )
+                elif not missing_setup:
+                    out_of_cmc.append(applied)
+
+        result.mean_value = mean_text
+        result.deviation = deviation_text
+        result.save(
+            update_fields=["mean_value", "deviation", "uncertainty"]
+        )
+
+    if not_numeric:
+        warnings.append(
+            "Mean/Deviation not calculated because Applied, M1 and M2 must "
+            "be numbers (Applied: " + ", ".join(not_numeric) + ")."
+        )
+
+    if any_row_needs_uncertainty and missing_setup:
+        warnings.append(
+            "Expanded uncertainty was not updated. Please fill in: "
+            + ", ".join(missing_setup)
+            + "."
+        )
+    elif out_of_cmc:
+        warnings.append(
+            "Expanded uncertainty was not updated for Applied "
+            + ", ".join(out_of_cmc)
+            + " because that pressure is outside the CMC range for the "
+            "selected Pressure Media."
+        )
+
+    return warnings
 
 @login_required
 def uncertainty(request, pk):

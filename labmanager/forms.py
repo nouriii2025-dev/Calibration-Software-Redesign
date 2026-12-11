@@ -6,6 +6,13 @@ from django.forms import BaseInlineFormSet
 from .models import *
 from decimal import Decimal
 
+from .reference_standards import (
+    REFERENCE_STANDARD_CHOICES,
+    find_standard_by_values,
+    get_standard,
+    range_decimal,
+)
+
 class SignUpForm(UserCreationForm):
     role = forms.ChoiceField(choices=User.Role.choices)
     first_name = forms.CharField(max_length=150, required=False)
@@ -207,6 +214,13 @@ class CertificateForm(forms.ModelForm):
         disabled=True,
     )
 
+    reference_instrument_identification = forms.ChoiceField(
+        label="Reference Instrument Range",
+        choices=[("", "— Select reference instrument —")]
+        + REFERENCE_STANDARD_CHOICES,
+        required=False,
+    )
+
     device_ratio = forms.CharField(
         label="Ratio",
         required=False,
@@ -255,6 +269,7 @@ class CertificateForm(forms.ModelForm):
             "device_accuracy",
             "device_accuracy_unit",
             "device_ratio",
+            "reference_instrument_identification",
             "reference_instrument_range",
             "uuc_full_scale",
             "uuc_unit",
@@ -283,7 +298,16 @@ class CertificateForm(forms.ModelForm):
             "re_calibration_date" : forms.DateInput(attrs={"type": "date"}),
             "issue_date": forms.DateInput(attrs={"type": "date"}),
             "reference_instrument_range": forms.NumberInput(
-                attrs={"step": "any"}
+                attrs={"step": "any", "readonly": "readonly", "class": "calculated-field"}
+            ),
+            "working_standard_name": forms.TextInput(
+                attrs={"readonly": "readonly", "class": "calculated-field"}
+            ),
+            "working_standard_serial": forms.TextInput(
+                attrs={"readonly": "readonly", "class": "calculated-field"}
+            ),
+            "working_standard_certificate_no": forms.TextInput(
+                attrs={"readonly": "readonly", "class": "calculated-field"}
             ),
             "uuc_full_scale": forms.NumberInput(
                 attrs={"step": "any"}
@@ -331,6 +355,12 @@ class CertificateForm(forms.ModelForm):
                 )
                 self.add_error("lab_temperature_start", message)
                 self.add_error("lab_temperature_end", message)
+        standard = get_standard(cleaned.get("reference_instrument_identification"))
+        if standard:
+            cleaned["working_standard_name"] = standard["name"]
+            cleaned["working_standard_serial"] = standard["serial"]
+            cleaned["working_standard_certificate_no"] = standard["certificate"]
+            cleaned["reference_instrument_range"] = range_decimal(standard)
 
         return cleaned
 
@@ -353,6 +383,15 @@ class CertificateForm(forms.ModelForm):
 
         if self.instance and self.instance.pk:
             self.fields["certificate_number"].initial = self.instance.number
+            if not self.instance.reference_instrument_identification:
+                legacy = find_standard_by_values(
+                    self.instance.working_standard_serial,
+                    self.instance.working_standard_certificate_no,
+                )
+                if legacy:
+                    self.initial["reference_instrument_identification"] = (
+                        legacy["identification"]
+                    )
 
             if (
                 not self.instance.reference_procedure
@@ -388,6 +427,9 @@ class CalibrationResultForm(forms.ModelForm):
                     "readonly": "readonly",
                     "class": "calculated-field",
                 }
+            ),
+            "uncertainty": forms.TextInput(
+                attrs={"readonly": "readonly", "class": "calculated-field"}
             ),
         }
 

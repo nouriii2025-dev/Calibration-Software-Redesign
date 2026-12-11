@@ -99,6 +99,11 @@
         </div>
         <div>
             <label>Reference Instrument Range</label>
+            {{ cert_form.reference_instrument_identification }}
+            <small class="muted">Select the reference instrument &ndash; the range and Working Standard fill in automatically.</small>
+        </div>
+        <div>
+            <label>Range (bar)</label>
             {{ cert_form.reference_instrument_range }}
         </div>
 
@@ -664,6 +669,58 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // NEW – Accuracy number
     accuracyInput?.addEventListener("input", function () {
+        document
+            .querySelectorAll("#results-body .result-row")
+            .forEach(function (row) {
+                calculateResultRow(row);
+            });
+    });
+
+        // REFERENCE INSTRUMENT -> RANGE + WORKING STANDARD (auto-fill)
+    const referenceSelect =
+        document.querySelector('[name="reference_instrument_identification"]');
+    const wsNameInput =
+        document.querySelector('[name="working_standard_name"]');
+    const wsSerialInput =
+        document.querySelector('[name="working_standard_serial"]');
+    const wsCertInput =
+        document.querySelector('[name="working_standard_certificate_no"]');
+
+    const referenceStandards = {};
+    try {
+        JSON.parse(
+            document.getElementById("reference-standards-data").textContent
+        ).forEach(function (s) {
+            referenceStandards[s.identification] = s;
+        });
+    } catch (err) {
+        console.error("Reference standards data missing", err);
+    }
+
+    function applyReferenceStandard(notify) {
+        const standard = referenceStandards[referenceSelect?.value];
+        if (!standard) { return; }
+
+        if (wsNameInput)   { wsNameInput.value   = standard.name; }
+        if (wsSerialInput) { wsSerialInput.value = standard.serial; }
+        if (wsCertInput)   { wsCertInput.value   = standard.certificate; }
+
+        if (referenceRangeInput) {
+            referenceRangeInput.value = standard.range_bar ?? "";
+            if (notify) {
+                referenceRangeInput.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+        }
+    }
+
+    referenceSelect?.addEventListener("change", function () {
+        applyReferenceStandard(true);
+    });
+
+    applyReferenceStandard(false);   // fill on page load
+
+    // Range changed -> recalculate result rows
+    referenceRangeInput?.addEventListener("input", function () {
         document
             .querySelectorAll("#results-body .result-row")
             .forEach(function (row) {
@@ -1451,6 +1508,8 @@ document.addEventListener("DOMContentLoaded", function () {
     validate();
 })();
 </script>
+
+{{ reference_standards|json_script:"reference-standards-data" }}
 
 {% endblock %}
 

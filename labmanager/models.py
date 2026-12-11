@@ -191,6 +191,12 @@ class Certificate(models.Model):
         blank=True,
     )
 
+    reference_instrument_identification = models.CharField(
+        max_length=150,
+        blank=True,
+        verbose_name="Reference Instrument Range",
+    )
+
     reference_instrument_range = models.DecimalField(
         max_digits=20,
         decimal_places=2,
