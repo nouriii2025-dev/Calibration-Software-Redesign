@@ -757,3 +757,47 @@ class Notification(models.Model):
         if self.job_id:
             return reverse("job_detail", args=[self.job_id])
         return reverse("dashboard")
+
+
+def master_data_pdf_path(instance, filename):
+    return f"master_data/{filename}"
+
+class MasterData(models.Model):
+    """QMS master list of documents, each with an optional PDF."""
+
+    class Custodian(models.TextChoices):
+        QM = "QM", "QM - Quality Manager"
+        TM = "TM", "TM - Technical Manager"
+
+    class ReviewStatus(models.TextChoices):
+        ACTIVE = "Active", "Active"
+        PENDING = "Pending", "Pending"
+        REVIEWED = "Reviewed", "Reviewed"
+        OVERDUE = "Overdue", "Overdue"
+
+    document_description = models.CharField(max_length=300)
+    document_number = models.CharField(max_length=100)
+    revision_number = models.CharField(max_length=20)
+    revision_date = models.DateField()
+    custodian = models.CharField(max_length=2, choices=Custodian.choices)
+
+    # Review record
+    reviewed_date = models.DateField(null=True, blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    reviewed_by = models.CharField(max_length=150, blank=True)
+    status = models.CharField(max_length=20, choices=ReviewStatus.choices, default=ReviewStatus.ACTIVE)
+
+    storage_mode_location = models.CharField(max_length=255, verbose_name="Mode of Storage & Storage Location")
+    retention_period = models.CharField(max_length=100)
+    next_revision_timeframe = models.CharField(max_length=150, blank=True)
+    next_revision_date = models.DateField(null=True, blank=True)
+
+    pdf_document = models.FileField(upload_to=master_data_pdf_path, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name_plural = "Master data"
+
+    def __str__(self):
+        return f"{self.document_number} - {self.document_description}"

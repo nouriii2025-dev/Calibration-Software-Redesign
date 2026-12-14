@@ -15,7 +15,8 @@ import calendar
 from .excel_export import export_certificate_to_excel
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-
+from django.http import FileResponse, Http404
+from django.core.exceptions import PermissionDenied
 
 def is_lab_head(user):
     return user.is_authenticated and user.is_lab_head
@@ -870,6 +871,87 @@ def technician_toggle(request, pk):
     return redirect("technician_list")
 
 
+# ---------- Master Data ----------
+
+@login_required
+def master_data_list(request):
+    """Lab Heads can view and add records; Lab Technicians get a read-only list."""
+    can_manage = request.user.is_lab_head
+    show_modal = False
+    if request.method == "POST":
+        if not can_manage:
+            raise PermissionDenied("Read-only access: only Lab Heads can modify master data.")
+        form = MasterDataForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Master data record added.")
+            return redirect("master_data_list")
+        show_modal = True
+    else:
+        form = MasterDataForm()
+    records = MasterData.objects.all()
+    return render(request, "labmanager/master_data.html", {
+        "form": form if can_manage else None,
+        "records": records,
+        "show_modal": show_modal and can_manage,
+        "edit_record": None,
+        "can_manage": can_manage,
+    })
+
+@login_required
+@user_passes_test(is_lab_head)
+def master_data_edit(request, pk):
+    """Same pop-up as Add, pre-filled with the record; Save updates it in place."""
+    record = get_object_or_404(MasterData, pk=pk)
+    old_pdf_name = record.pdf_document.name if record.pdf_document else ""
+    if request.method == "POST":
+        form = MasterDataForm(request.POST, request.FILES, instance=record)
+        if form.is_valid():
+            updated = form.save()
+            # A new PDF replaces the old one: remove the old file from disk.
+            new_pdf_name = updated.pdf_document.name if updated.pdf_document else ""
+            if old_pdf_name and old_pdf_name != new_pdf_name:
+                updated.pdf_document.storage.delete(old_pdf_name)
+            messages.success(request, "Master data record updated.")
+            return redirect("master_data_list")
+    else:
+        form = MasterDataForm(instance=record)
+    return render(request, "labmanager/master_data.html", {
+        "form": form,
+        "records": MasterData.objects.all(),
+        "show_modal": True,
+        "edit_record": record,
+        "can_manage": True, 
+    })
+
+
+@login_required
+@user_passes_test(is_lab_head)
+@require_POST
+def master_data_delete(request, pk):
+    """Permanently remove the record and its uploaded PDF."""
+    record = get_object_or_404(MasterData, pk=pk)
+    label = record.document_number
+    if record.pdf_document:
+        record.pdf_document.delete(save=False)
+    record.delete()
+    messages.success(request, f"Master data record {label} deleted.")
+    return redirect("master_data_list")
+
+
+@login_required
+def master_data_download(request, pk):
+    record = get_object_or_404(MasterData, pk=pk)
+    if not record.pdf_document:
+        raise Http404("No PDF uploaded for this record.")
+    try:
+        handle = record.pdf_document.open("rb")
+    except FileNotFoundError:
+        raise Http404("The PDF file is missing on the server.")
+    filename = record.pdf_document.name.rsplit("/", 1)[-1]
+    return FileResponse(handle, as_attachment=True, filename=filename, content_type="application/pdf")
+
+
 # ================================================================
 # UNCERTAINTY / CMC HELPERS
 # ================================================================
@@ -1409,6 +1491,7 @@ def uncertainty(request, pk):
             "results": certificate.results.all(),
             "calculated_results": calculated_results,
             "assumed_resolution": certificate.assumed_resolution,
+            "can_edit_uncertainty": request.user.is_lab_head,
         },
     )
 
@@ -1430,11 +1513,17 @@ def save_uncertainty(request, pk):
         )
         return redirect("dashboard")
 
-    if request.method != "POST":
-        return redirect(
-            "uncertainty",
-            pk=certificate.pk
+    # Only the Lab Head may modify the uncertainty calculation.
+    # Technicians have view-only access to this page.
+    if not request.user.is_lab_head:
+        messages.error(
+            request,
+            "Only the Lab Head can modify the uncertainty calculation."
         )
+        return redirect("uncertainty",pk=certificate.pk)
+
+    if request.method != "POST":
+        return redirect("uncertainty",pk=certificate.pk)
 
     if _is_certificate_locked(request.user, certificate):
         messages.error(request, f"Certificate {certificate.number} is locked and can't be edited.")

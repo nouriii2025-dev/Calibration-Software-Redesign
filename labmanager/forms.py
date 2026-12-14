@@ -486,3 +486,47 @@ class TechnicianForm(forms.ModelForm):
         if commit:
             user.save()
         return user
+
+
+class MasterDataForm(forms.ModelForm):
+    MAX_PDF_MB = 15
+
+    class Meta:
+        model = MasterData
+        fields = [
+            "document_description", "document_number", "revision_number",
+            "revision_date", "custodian", "reviewed_date", "due_date",
+            "reviewed_by", "status", "storage_mode_location",
+            "retention_period", "next_revision_timeframe",
+            "next_revision_date", "pdf_document",
+        ]
+        widgets = {
+            "document_description": forms.TextInput(),
+            "document_number": forms.TextInput(),
+            "revision_number": forms.TextInput(),
+            "revision_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "reviewed_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "reviewed_by": forms.TextInput(),
+            "storage_mode_location": forms.TextInput(attrs={"placeholder": "e.g. Hard copy - QA cabinet / Soft copy - server"}),
+            "retention_period": forms.TextInput(attrs={"placeholder": "e.g. 5 years"}),
+            "next_revision_timeframe": forms.TextInput(attrs={"placeholder": "e.g. 1 year"}),
+            "next_revision_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "pdf_document": forms.FileInput(attrs={
+                "accept": "application/pdf,.pdf", "class": "md-file-input",
+            }),
+        }
+
+    def clean_pdf_document(self):
+        f = self.cleaned_data.get("pdf_document")
+        if not f:
+            return f
+        if not f.name.lower().endswith(".pdf"):
+            raise ValidationError("Only PDF files are allowed.")
+        if f.size > self.MAX_PDF_MB * 1024 * 1024:
+            raise ValidationError(f"PDF must be smaller than {self.MAX_PDF_MB} MB.")
+        head = f.read(5)
+        f.seek(0)
+        if head != b"%PDF-":
+            raise ValidationError("This file does not look like a valid PDF.")
+        return f

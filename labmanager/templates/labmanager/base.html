@@ -31,6 +31,7 @@
                             <a class="nav-link {% if current == 'instrument_list' %}active{% endif %}" href="{% url 'instrument_list' %}">Instruments</a>
                             <a class="nav-link {% if current == 'technician_list' %}active{% endif %}" href="{% url 'technician_list' %}">Technicians</a>
                         {% endif %}
+                        <a class="nav-link {% if current == 'master_data_list' %}active{% endif %}" href="{% url 'master_data_list' %}">Master Data</a>
                     </nav>
                     <div class="nav-user">
                         <span class="nav-avatar">{{ user.username|slice:":1" }}</span>

@@ -155,6 +155,7 @@
         </tbody>
         </table>
         </div>
+        {% if can_edit_uncertainty %}
          <button
             type="submit"
             class="btn"
@@ -162,6 +163,9 @@
         >
             Save Expanded Uncertainty
         </button>
+        {% else %}
+        <p class="muted">View only. Only the Lab Head can modify the uncertainty calculation.</p>
+        {% endif %}
     </div>
     </form>
 

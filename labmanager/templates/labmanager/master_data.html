@@ -1,0 +1,252 @@
+{% extends "labmanager/base.html" %}
+{% block title %}
+Master Data
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Master Data</h1>
+        <p class="page-sub">QMS master list of documents{% if not can_manage %} &middot; view only{% endif %}</p>
+    </div>
+    {% if can_manage %}<button type="button" class="btn" id="md-open-add">+ Add</button>{% endif %}
+</div>
+
+<div class="card" style="padding:0;overflow:hidden;">
+    <div class="md-table-wrap">
+        <table class="md-table">
+            <colgroup><col style="width:70px"><col style="width:300px"><col style="width:160px">
+            <col style="width:80px"><col style="width:120px"><col style="width:200px">
+            <col style="width:120px"><col style="width:120px"><col style="width:150px">
+            <col style="width:110px"><col style="width:260px"><col style="width:120px">
+            <col style="width:180px"><col style="width:100px"></colgroup><col style="width:110px"></colgroup>
+            <thead>
+                <tr>
+                    <th rowspan="2">Sr. No.</th>
+                    <th rowspan="2">Document Description</th>
+                    <th rowspan="2">Document No.</th>
+                    <th rowspan="2">Rev. No.</th>
+                    <th rowspan="2">Rev Date</th>
+                    <th rowspan="2">Custodian<br>(QM - Quality Manager /<br>TM - Technical Manager)</th>
+                    <th colspan="4">Review Record</th>
+                    <th rowspan="2">Mode of Storage &amp;<br>Storage Location</th>
+                    <th rowspan="2">Retention<br>Period</th>
+                    <th rowspan="2">Next QMS<br>Revision Time<br>Frame &amp; Date</th>
+                    <th rowspan="2">Download</th>
+                    {% if can_manage %}<th rowspan="2">Actions</th>{% endif %}
+                </tr>
+                <tr>
+                    <th>Reviewed date</th>
+                    <th>Due Date</th>
+                    <th>Reviewed By</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td class="c">{{ forloop.counter }}</td>
+                    <td><strong>{{ r.document_description }}</strong></td>
+                    <td>{{ r.document_number }}</td>
+                    <td class="c">{{ r.revision_number }}</td>
+                    <td class="c">{{ r.revision_date|date:"d M Y" }}</td>
+                    <td class="c">{{ r.custodian }}</td>
+                    <td class="c">{{ r.reviewed_date|date:"d M Y"|default:"—" }}</td>
+                    <td class="c">{{ r.due_date|date:"d M Y"|default:"—" }}</td>
+                    <td>{{ r.reviewed_by|default:"—" }}</td>
+                    <td class="c"><span class="pill {% if r.status == 'Reviewed' or r.status == 'Active' %}pill-success{% elif r.status == 'Overdue' %}pill-danger{% else %}pill-warning{% endif %}">{{ r.status }}</span></td>
+                    <td>{{ r.storage_mode_location }}</td>
+                    <td class="c">{{ r.retention_period }}</td>
+                    <td>{{ r.next_revision_timeframe }}{% if r.next_revision_timeframe and r.next_revision_date %}<br>{% endif %}{% if r.next_revision_date %}{{ r.next_revision_date|date:"d M Y" }}{% elif not r.next_revision_timeframe %}—{% endif %}</td>
+                    <td class="c">
+                        {% if r.pdf_document %}
+                        <a class="md-download" href="{% url 'master_data_download' r.pk %}" title="Download PDF" aria-label="Download PDF for {{ r.document_number }}">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </a>
+                        {% else %}
+                        <span class="md-download disabled" title="No PDF uploaded" aria-label="No PDF uploaded">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
+                        {% endif %}
+                    </td>
+                    {% if can_manage %}
+                    <td class="c">
+                        <div class="md-actions">
+                            <a class="md-download md-edit" href="{% url 'master_data_edit' r.pk %}" title="Edit" aria-label="Edit {{ r.document_number }}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </a>
+                            <button type="button" class="md-download md-delete md-delete-btn" data-action="{% url 'master_data_delete' r.pk %}" data-label="{{ r.document_number }}" title="Delete" aria-label="Delete {{ r.document_number }}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14zM10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% empty %}
+                <tr><td colspan="{% if can_manage %}14{% else %}13{% endif %}" class="muted" style="text-align:center;padding:2rem;">No documents yet.{% if can_manage %} Click Add to create the first one.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if can_manage %}
+<dialog class="md-dialog" id="md-dialog" data-open="{% if show_modal %}1{% endif %}" data-edit="{% if edit_record %}1{% endif %}" data-list-url="{% url 'master_data_list' %}">
+    <form method="post" action="{% if edit_record %}{% url 'master_data_edit' edit_record.pk %}{% else %}{% url 'master_data_list' %}{% endif %}" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="md-dialog-head">
+            <h2>{% if edit_record %}Edit Master Data{% else %}Add Master Data{% endif %}</h2>
+            <button type="button" class="md-close" id="md-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="md-dialog-body">
+            {% if form.non_field_errors %}<p class="form-error">{{ form.non_field_errors }}</p>{% endif %}
+
+            <div class="md-section">Document</div>
+            <label>Document Description *</label>
+            {{ form.document_description }}
+            {% for e in form.document_description.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+            <div class="md-grid">
+                <div>
+                    <label>Document No. *</label>
+                    {{ form.document_number }}
+                    {% for e in form.document_number.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Rev. No. *</label>
+                    {{ form.revision_number }}
+                    {% for e in form.revision_number.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Rev Date *</label>
+                    {{ form.revision_date }}
+                    {% for e in form.revision_date.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Custodian *</label>
+                    {{ form.custodian }}
+                    {% for e in form.custodian.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <div class="md-section">Review Record</div>
+            <div class="md-grid">
+                <div>
+                    <label>Reviewed Date</label>
+                    {{ form.reviewed_date }}
+                    {% for e in form.reviewed_date.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Due Date</label>
+                    {{ form.due_date }}
+                    {% for e in form.due_date.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Reviewed By</label>
+                    {{ form.reviewed_by }}
+                    {% for e in form.reviewed_by.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Status *</label>
+                    {{ form.status }}
+                    {% for e in form.status.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <div class="md-section">Storage &amp; Revision</div>
+            <label>Mode of Storage &amp; Storage Location *</label>
+            {{ form.storage_mode_location }}
+            {% for e in form.storage_mode_location.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+            <div class="md-grid">
+                <div>
+                    <label>Retention Period *</label>
+                    {{ form.retention_period }}
+                    {% for e in form.retention_period.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Next QMS Revision Time Frame</label>
+                    {{ form.next_revision_timeframe }}
+                    {% for e in form.next_revision_timeframe.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label>Next QMS Revision Date</label>
+                    {{ form.next_revision_date }}
+                    {% for e in form.next_revision_date.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+                </div>
+            </div>
+
+            <div class="md-section">Document PDF</div>
+            <label class="md-upload{% if edit_record and edit_record.pdf_document %} has-file{% endif %}" for="id_pdf_document" id="md-upload" style="margin-top:0;">
+                <span class="md-plus">+</span>
+                <span class="md-upload-text">
+                    <strong>{% if edit_record and edit_record.pdf_document %}Replace PDF{% else %}Upload PDF{% endif %}</strong>
+                    <span id="md-file-name" data-default="{% if edit_record and edit_record.pdf_document %}Current: {{ edit_record.pdf_document.name|cut:'master_data/' }} (click to replace){% else %}Click to choose a PDF file{% endif %}">{% if edit_record and edit_record.pdf_document %}Current: {{ edit_record.pdf_document.name|cut:'master_data/' }} (click to replace){% else %}Click to choose a PDF file{% endif %}</span>
+                </span>
+            </label>
+            {{ form.pdf_document }}
+            {% for e in form.pdf_document.errors %}<p class="form-error">{{ e }}</p>{% endfor %}
+        </div>
+        <div class="md-dialog-foot">
+            <button type="button" class="btn secondary" id="md-cancel">Cancel</button>
+            <button type="submit" class="btn">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="md-dialog md-confirm" id="md-delete-dialog">
+    <form method="post" id="md-delete-form">
+        {% csrf_token %}
+        <div class="md-dialog-head">
+            <h2>Delete record</h2>
+            <button type="button" class="md-close" id="md-delete-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="md-dialog-body">
+            <p>Permanently delete <strong id="md-delete-label"></strong>?</p>
+            <p class="muted">The record and its uploaded PDF will be removed. This cannot be undone.</p>
+        </div>
+        <div class="md-dialog-foot">
+            <button type="button" class="btn secondary" id="md-delete-cancel">Cancel</button>
+            <button type="submit" class="btn danger">Delete</button>
+        </div>
+    </form>
+</dialog>
+{% endif %}
+
+<script>
+(function () {
+    var dlg = document.getElementById("md-dialog");
+    var input = document.getElementById("id_pdf_document");
+    var nameEl = document.getElementById("md-file-name");
+    var box = document.getElementById("md-upload");
+    function open() { if (!dlg.open) dlg.showModal(); }
+    function close() { dlg.close(); }
+    // In edit mode (page loaded from the edit URL) any way of closing returns to the list.
+    dlg.addEventListener("close", function () {
+        if (dlg.dataset.edit) { window.location.href = dlg.dataset.listUrl; }
+    });
+    document.getElementById("md-open-add").addEventListener("click", open);
+    document.getElementById("md-close").addEventListener("click", close);
+    document.getElementById("md-cancel").addEventListener("click", close);
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) close(); });
+    input.addEventListener("change", function () {
+        var f = input.files[0];
+        nameEl.textContent = f ? f.name : nameEl.dataset.default;
+        box.classList.toggle("has-file", !!f);
+    });
+    if (dlg.dataset.open) { open(); }
+        // Delete confirmation
+    var delDlg = document.getElementById("md-delete-dialog");
+    var delForm = document.getElementById("md-delete-form");
+    var delLabel = document.getElementById("md-delete-label");
+    document.querySelectorAll(".md-delete-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            delForm.action = btn.dataset.action;
+            delLabel.textContent = btn.dataset.label || "this record";
+            delDlg.showModal();
+        });
+    });
+    function closeDel() { delDlg.close(); }
+    document.getElementById("md-delete-close").addEventListener("click", closeDel);
+    document.getElementById("md-delete-cancel").addEventListener("click", closeDel);
+    delDlg.addEventListener("click", function (e) { if (e.target === delDlg) closeDel(); });
+})();
+</script>
+{% endblock %}

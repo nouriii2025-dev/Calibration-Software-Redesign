@@ -22,4 +22,8 @@ urlpatterns = [
     path("certificate/<int:pk>/export-excel/",views.export_certificate_excel,name="export_certificate_excel",),
     path("notifications/<int:pk>/open/", views.notification_open, name="notification_open"),
     path("notifications/mark-all-read/", views.notifications_mark_all_read, name="notifications_mark_all_read"),
+    path("master-data/", views.master_data_list, name="master_data_list"),
+    path("master-data/<int:pk>/download/", views.master_data_download, name="master_data_download"),
+    path("master-data/<int:pk>/edit/", views.master_data_edit, name="master_data_edit"),
+    path("master-data/<int:pk>/delete/", views.master_data_delete, name="master_data_delete"),
 ]

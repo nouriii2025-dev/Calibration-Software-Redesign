@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CalibrationResult, Certificate, Instrument, Job, JobDocument, JobLineItem, User
+from .models import *
 
 
 @admin.register(User)
@@ -42,3 +42,11 @@ class CertificateAdmin(admin.ModelAdmin):
     list_display = ("number", "job", "line_item", "is_complete")
     list_filter = ("job",)
     inlines = [CalibrationResultInline]
+
+@admin.register(MasterData)
+class MasterDataAdmin(admin.ModelAdmin):
+    list_display = ("document_number", "document_description", "revision_number", "revision_date", "custodian", "status")
+    list_filter = ("status", "custodian")
+    search_fields = ("document_number", "document_description")
+
+
