@@ -259,6 +259,14 @@ class CertificateForm(forms.ModelForm):
         disabled=True,
     )
 
+    # Choices are filled in __init__ so the list is rebuilt from the database
+    # on every request and new users appear automatically.
+    calibrated_by = forms.ChoiceField(
+        label="Calibrated By",
+        required=False,
+        choices=[],
+    )
+
     class Meta:
         model = Certificate
         fields = [
@@ -378,8 +386,10 @@ class CertificateForm(forms.ModelForm):
         return value
 
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+
+        self._setup_calibrated_by(user)
 
         if self.instance and self.instance.pk:
             self.fields["certificate_number"].initial = self.instance.number
@@ -400,6 +410,27 @@ class CertificateForm(forms.ModelForm):
                 self.fields["reference_procedure"].initial = (
                     self.instance.line_item.reference_procedure
                 )
+
+    def _setup_calibrated_by(self, user):
+        """Populate the Calibrated By dropdown with every active user and
+        default it to the logged-in user when nothing has been saved yet."""
+        names = sorted(
+            {str(u) for u in User.objects.filter(is_active=True)},
+            key=str.lower,
+        )
+
+        # Keep a previously saved value selectable even if that user was
+        # later deactivated/renamed, or it was typed as free text before.
+        saved = (self.instance.calibrated_by or "").strip() if self.instance else ""
+        if saved and saved not in names:
+            names.append(saved)
+
+        self.fields["calibrated_by"].choices = (
+            [("", "— Select user —")] + [(n, n) for n in names]
+        )
+
+        if not saved and user is not None and getattr(user, "is_authenticated", False):
+            self.initial["calibrated_by"] = str(user)
 
 
 class CalibrationResultForm(forms.ModelForm):

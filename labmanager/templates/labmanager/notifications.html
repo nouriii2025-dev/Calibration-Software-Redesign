@@ -1,0 +1,34 @@
+{% extends "labmanager/base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>All Notifications</h1>
+        <p class="page-sub">{{ page_obj.paginator.count }} notification{{ page_obj.paginator.count|pluralize }} &middot; read and unread</p>
+    </div>
+    {% if unread_notification_count %}
+    <form method="post" action="{% url 'notifications_mark_all_read' %}">
+        {% csrf_token %}<button type="submit" class="btn secondary">Mark all read</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="card" style="padding:0;overflow:hidden;">
+    {% for n in page_obj %}
+        <a class="notif-page-item {% if not n.is_read %}unread{% endif %}" href="{% url 'notification_open' n.pk %}">
+            <span>{{ n.message }}</span>
+            <small>{{ n.created_at|date:"d M Y, H:i" }} &middot; {{ n.created_at|timesince }} ago</small>
+        </a>
+    {% empty %}
+        <p class="notif-empty">You have no notifications yet.</p>
+    {% endfor %}
+
+    {% if page_obj.has_other_pages %}
+    <div class="notif-pager">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">&larr; Newer</a>{% endif %}
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Older &rarr;</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

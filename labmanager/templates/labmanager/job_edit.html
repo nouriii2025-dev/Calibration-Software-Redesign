@@ -396,8 +396,16 @@
                         </td>
                         <td style="min-width:240px;">
                             {{ form.calibration_traceability }}
+                            {% for error in form.calibration_traceability.errors %}
+                                <p class="form-error">{{ error }}</p>
+                            {% endfor %}
                         </td>
-                        <td style="min-width:130px;">{{ line_item_formset.empty_form.pressure_media }}</td>
+                        <td style="min-width:130px;">
+                            {{ form.pressure_media }}
+                            {% for error in form.pressure_media.errors %}
+                                <p class="form-error">{{ error }}</p>
+                            {% endfor %}
+                        </td>
 
                        <td class="remove-cell">
 
@@ -641,6 +649,13 @@
 
             <td>
                 {{ line_item_formset.empty_form.reference_procedure }}
+            </td>
+
+            <td style="min-width:240px;">
+                {{ line_item_formset.empty_form.calibration_traceability }}
+            </td>
+            <td style="min-width:130px;">
+                {{ line_item_formset.empty_form.pressure_media }}
             </td>
 
             <td>

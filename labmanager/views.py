@@ -361,9 +361,11 @@ def job_edit(request, pk):
                 f"Job {job.job_number} updated successfully."
             )
 
-            return redirect(
-                "job_detail",
-                pk=job.pk
+            return redirect("dashboard")
+        else:
+            messages.error(
+                request,
+                "Changes were not saved. Please fix the errors highlighted below."
             )
 
     else:
@@ -382,24 +384,24 @@ def job_edit(request, pk):
             prefix="documents",
         )
 
-        if request.method == "POST":
-            print("JOB FORM ERRORS:", job_form.errors)
-            print(
-                "LINE ITEM ERRORS:",
-                line_item_formset.errors
-            )
-            print(
-                "LINE ITEM NON FORM ERRORS:",
-                line_item_formset.non_form_errors()
-            )
-            print(
-                "DOCUMENT ERRORS:",
-                doc_formset.errors
-            )
-            print(
-                "DOCUMENT NON FORM ERRORS:",
-                doc_formset.non_form_errors()
-            )
+        # if request.method == "POST":
+        #     print("JOB FORM ERRORS:", job_form.errors)
+        #     print(
+        #         "LINE ITEM ERRORS:",
+        #         line_item_formset.errors
+        #     )
+        #     print(
+        #         "LINE ITEM NON FORM ERRORS:",
+        #         line_item_formset.non_form_errors()
+        #     )
+        #     print(
+        #         "DOCUMENT ERRORS:",
+        #         doc_formset.errors
+        #     )
+        #     print(
+        #         "DOCUMENT NON FORM ERRORS:",
+        #         doc_formset.non_form_errors()
+        #     )
 
     return render(
         request,
@@ -550,7 +552,8 @@ def certificate_detail(request, pk):
 
     cert_form = CertificateForm(
         request.POST or None,
-        instance=certificate
+        instance=certificate,
+        user=request.user,
     )
 
     result_formset = ResultFormSet(
@@ -1649,6 +1652,13 @@ def notification_open(request, pk):
         notification.save(update_fields=["is_read"])
     return redirect(notification.target_url)
 
+@login_required
+def notification_list(request):
+    """Full history of the logged-in user's notifications (read and unread)."""
+    from django.core.paginator import Paginator
+    qs = Notification.objects.filter(recipient=request.user).select_related("certificate", "job")
+    page_obj = Paginator(qs, 20).get_page(request.GET.get("page"))
+    return render(request, "labmanager/notifications.html", {"page_obj": page_obj})
 
 @login_required
 @require_POST
