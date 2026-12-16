@@ -108,11 +108,7 @@
                         Open
                     </a>
 
-                    {% if cert.is_approved %}
-                        <a class="btn small" href="{% url 'export_certificate_excel' cert.pk %}" title="Export certificate to Excel">
-                            ⇩ Excel
-                        </a>
-                    {% endif %}
+                   
                 </td>
             </tr>
             {% empty %}

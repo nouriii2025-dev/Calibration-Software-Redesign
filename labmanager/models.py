@@ -309,7 +309,7 @@ class Certificate(models.Model):
         self.save(update_fields=["approval_status", "approved_at", "approved_by"])
         tech = self.assigned_technician
         if tech and tech.pk != user.pk:
-            Notification.send(tech, f"Certificate {self.number} (Job {self.job.job_number}) was approved by {user}. You can now print and export it.", certificate=self)
+            Notification.send(tech, f"Certificate {self.number} (Job {self.job.job_number}) was approved by {user}. You can now print it.", certificate=self)
         return True, f"Certificate {self.number} approved."
 
     def return_to_technician(self, user):   # optional extra, see note at the end

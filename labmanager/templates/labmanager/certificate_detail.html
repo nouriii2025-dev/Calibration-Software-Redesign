@@ -21,7 +21,7 @@
 
 {% if certificate.is_approved %}
     <div class="card" style="border-color:#bfe3cc;background:var(--green-bg);color:var(--green);">
-        Approved{% if certificate.approved_by %} by <strong>{{ certificate.approved_by }}</strong>{% endif %}{% if certificate.approved_at %} on {{ certificate.approved_at|date:"d M Y, H:i" }}{% endif %}. This certificate is locked; you can now print and export it.
+        Approved{% if certificate.approved_by %} by <strong>{{ certificate.approved_by }}</strong>{% endif %}{% if certificate.approved_at %} on {{ certificate.approved_at|date:"d M Y, H:i" }}{% endif %}. This certificate is locked; you can now print it.
     </div>
 {% elif certificate.is_pending_approval %}
     <div class="card" style="border-color:#f3dfae;background:var(--amber-bg);color:var(--amber);">
@@ -346,7 +346,6 @@
 
         {% if certificate.is_approved %}
             <a class="btn secondary" href="{% url 'certificate_print' certificate.pk %}" target="_blank" rel="noopener">Print Certificate</a>
-            <a class="btn secondary" href="{% url 'export_certificate_excel' certificate.pk %}">Export to Excel</a>
         {% endif %}
     </div>
 

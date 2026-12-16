@@ -17,6 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.http import FileResponse, Http404
 from django.core.exceptions import PermissionDenied
+import logging
 
 import json
 import re
@@ -26,6 +27,8 @@ from .extractor import (
     extract, ExtractError,
     pick_serial, pick_range, pick_manufacturer, pick_accuracy
 )
+
+logger = logging.getLogger(__name__)
 
 def is_lab_head(user):
     return user.is_authenticated and user.is_lab_head
@@ -468,6 +471,27 @@ def _can_edit_certificate(user, certificate):
         return True
     return bool(certificate.line_item and certificate.line_item.assigned_to_id == user.id)
 
+def _sync_certificate_to_excel(request, certificate):
+    """
+    Add the certificate to the master calibration register, or update its
+    existing row (matched on Cert. No) so re-submissions never create duplicates.
+
+    A failure here (Excel not installed, file locked, ...) must never block
+    the approval workflow, so errors are reported as a warning only.
+    """
+    try:
+        export_certificate_to_excel(certificate)
+        return True
+    except Exception:
+        logger.exception("Excel sync failed for certificate %s", certificate.number)
+        messages.warning(
+            request,
+            f"Certificate {certificate.number} was sent for approval, but it could not be "
+            f"written to the Excel register. Please make sure the register file is not "
+            f"locked and Excel is available, then contact the administrator."
+        )
+        return False
+
 def _is_certificate_locked(user, certificate):
     if certificate.is_approved:
         return True
@@ -730,26 +754,13 @@ def certificate_detail(request, pk):
                     "uncertainty",
                     pk=certificate.pk
                 )
-
-            # Save and Print
-            # if "save_and_print" in request.POST:
-            #     return redirect(
-            #         "certificate_print",
-            #         pk=certificate.pk
-            #     )
-
-            # # Normal Save
-            # messages.success(
-            #     request,
-            #     f"Certificate {certificate.number} updated."
-            # )
-
-            # return redirect(
-            #     "job_detail",
-            #     pk=certificate.job_id
-            # )
+            
             if "send_for_approval" in request.POST:
                 ok, text = certificate.submit_for_approval(request.user)
+                if ok:
+                    # Add (first submission) or update (re-submission after the Lab Head returned it) this certificate's row in Excel.
+                    certificate.refresh_from_db()
+                    _sync_certificate_to_excel(request, certificate)
             elif "approve" in request.POST:
                 ok, text = certificate.approve(request.user)
             elif "return_to_technician" in request.POST:
@@ -1612,8 +1623,8 @@ def export_certificate_excel(request, pk):
 
         return redirect("dashboard")
 
-    if not certificate.is_approved:
-        messages.error(request, f"Certificate {certificate.number} must be approved before it can be exported.")
+    if certificate.is_draft:
+        messages.error(request, f"Certificate {certificate.number} must be sent for approval before it appears in the Excel register.")
         return redirect("certificate_detail", pk=certificate.pk)
 
     # ---------------------------------------------------------

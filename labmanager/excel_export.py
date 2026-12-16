@@ -130,6 +130,18 @@ def get_certificate_status(certificate):
 
     return ", ".join(sorted(set(remarks)))
 
+def excel_serial_date(value):
+    """
+    Convert a date/datetime into an Excel serial day number.
+
+    Excel stores a date as the number of days since 1899-12-30, so the
+    certificate date is written exactly as entered, with no timezone shift.
+    """
+    if isinstance(value, datetime):
+        value = value.date()
+
+    return (value - date(1899, 12, 30)).days
+
 
 def certificate_to_excel_row(certificate):
     """
@@ -206,7 +218,7 @@ def certificate_to_excel_row(certificate):
         instrument,                             # Instrument
         range_value,                            # Range
         line_item.model if line_item else "",   # Model
-        "",                                     # Make
+        certificate.device_manufacturer,        # Make
         certificate.device_serial,              # Serial
         certificate.calibrated_by,              # Cal by
         certificate.calibration_date,           # Cal. Date
@@ -485,17 +497,11 @@ def export_certificate_to_excel(certificate):
 
                 cell.Value = float(value)
 
-            elif isinstance(value, datetime):
+            elif isinstance(value, (datetime, date)):
 
-                cell.Value = value
-
-            elif isinstance(value, date):
-
-                cell.Value = datetime(
-                    value.year,
-                    value.month,
-                    value.day
-                )
+                # Write dates as plain Excel serial numbers (no timezone shift).
+                cell.NumberFormat = "dd/mm/yyyy"
+                cell.Value = excel_serial_date(value)
 
             else:
 
