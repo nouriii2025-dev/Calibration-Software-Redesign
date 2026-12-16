@@ -10,6 +10,7 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("jobs/new/", views.job_create, name="job_create"),
     path("jobs/<int:pk>/", views.job_detail, name="job_detail"),
+    path("jobs/<int:pk>/scan-instrument/", views.scan_instrument, name="scan_instrument"),
     path("certificates/<int:pk>/", views.certificate_detail, name="certificate_detail"),
     path("instruments/", views.instrument_list, name="instrument_list"),
     path("instruments/<int:pk>/toggle/", views.instrument_toggle, name="instrument_toggle"),

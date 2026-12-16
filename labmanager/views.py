@@ -18,6 +18,15 @@ from django.views.decorators.http import require_POST
 from django.http import FileResponse, Http404
 from django.core.exceptions import PermissionDenied
 
+import json
+import re
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from .extractor import (
+    extract, ExtractError,
+    pick_serial, pick_range, pick_manufacturer, pick_accuracy
+)
+
 def is_lab_head(user):
     return user.is_authenticated and user.is_lab_head
 
@@ -1668,3 +1677,152 @@ def notifications_mark_all_read(request):
     if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
         return redirect(next_url)
     return redirect("dashboard")
+
+
+def _parse_range_text(range_text: str):
+    """Convert range text into (Decimal, Decimal)."""
+    if not range_text:
+        return None, None
+
+    text = (
+        range_text
+        .replace("−", "-")
+        .replace("–", "-")
+        .replace("—", "-")
+        .replace(",", ".")
+    )
+    # Remove unit words
+    text = re.sub(r"\b(bar\s*\(?g\)?|barg|bar)\b", "", text, flags=re.I).strip()
+
+    # Two numbers
+    m = re.search(
+        r"([-+]?\d+(?:\.\d+)?)\s*(?:to|/|-)\s*([-+]?\d+(?:\.\d+)?)",
+        text, re.I
+    )
+    if m:
+        try:
+            return Decimal(m.group(1)), Decimal(m.group(2))
+        except Exception:
+            return None, None
+
+    # Single number fallback (should rarely be needed now)
+    m = re.search(r"([-+]?\d+(?:\.\d+)?)", text)
+    if m:
+        try:
+            val = Decimal(m.group(1))
+            return Decimal("0"), val
+        except Exception:
+            return None, None
+
+    return None, None
+
+
+@login_required
+@require_POST
+def scan_instrument(request, pk):
+    job = get_object_or_404(Job, pk=pk)
+
+    # Permission check
+    if request.user.is_technician:
+        if not job.line_items.filter(assigned_to=request.user).exists():
+            return JsonResponse({"error": "You do not have access to this job."}, status=403)
+
+    try:
+        body = json.loads(request.body or "{}")
+    except ValueError:
+        return JsonResponse({"error": "Invalid request."}, status=400)
+
+    url = (body.get("url") or "").strip()
+    if not url:
+        return JsonResponse({"error": "No QR code / URL received."}, status=400)
+
+    try:
+        item = extract(url)
+    except ExtractError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+
+    details = item.get("details", {})
+    lines = item.get("lines", [])
+    final_url = item.get("url", url)
+
+    serial = pick_serial(details, final_url, lines)
+    range_text = pick_range(details, lines)
+    manufacturer = pick_manufacturer(details, lines, final_url)
+    accuracy = pick_accuracy(details, lines)
+
+    if not serial:
+        return JsonResponse({"error": "Serial number not found on the manufacturer page."}, status=422)
+    if not range_text:
+        return JsonResponse({"error": "Range not found on the manufacturer page."}, status=422)
+
+    scanned_from, scanned_to = _parse_range_text(range_text)
+    if scanned_from is None or scanned_to is None:
+        return JsonResponse({
+            "error": f"Could not understand the range value: '{range_text}'"
+        }, status=422)
+
+    # Get visible line items
+    if request.user.is_lab_head:
+        line_items = job.line_items.all()
+    else:
+        line_items = job.line_items.filter(assigned_to=request.user)
+
+    matched_li = None
+    for li in line_items:
+        if li.range_from is None or li.range_to is None:
+            continue
+        if li.range_from == scanned_from and li.range_to == scanned_to:
+            matched_li = li
+            break
+
+    if not matched_li:
+        return JsonResponse({
+            "error": (
+                f"Wrong instrument scanned.\n"
+                f"Scanned range: {scanned_from} to {scanned_to}\n"
+                f"No matching range found on this job."
+            ),
+            "scanned": {
+                "range": range_text,
+                "manufacturer": manufacturer,
+                "serial": serial,
+                "accuracy": accuracy,
+            }
+        }, status=409)
+
+    # Fill the first certificate under this line item that still has empty serial
+    # Update ALL certificates under the matched line item
+    updated_certs = []
+    for cert in matched_li.certificates.order_by("number"):
+        cert.device_serial = serial[:100]
+        cert.device_manufacturer = (manufacturer or "")[:150]
+        if accuracy:
+            cert.device_accuracy = accuracy[:100]
+        cert.save(update_fields=["device_serial", "device_manufacturer", "device_accuracy"])
+        updated_certs.append(cert.number)
+
+    if not updated_certs:
+        return JsonResponse({
+            "success": True,
+            "warning": "Range matched, but this instrument has no certificates assigned.",
+            "matched_instrument": str(matched_li.instrument),
+            "scanned": {
+                "range": range_text,
+                "manufacturer": manufacturer,
+                "serial": serial,
+                "accuracy": accuracy,
+            }
+        })
+
+    return JsonResponse({
+        "success": True,
+        "message": f"Instrument matched. Updated {len(updated_certs)} certificate(s): {', '.join(updated_certs)}",
+        "matched_instrument": str(matched_li.instrument),
+        "certificates": updated_certs,
+        "scanned": {
+            "range": range_text,
+            "manufacturer": manufacturer,
+            "serial": serial,
+            "accuracy": accuracy,
+        }
+    })

@@ -2,13 +2,26 @@
 {% load static %}
 {% block title %}Job {{ job.job_number }}{% endblock %}
 {% block content %}
-<div class="page-header">
+<!-- <div class="page-header">
     <div>
         <div class="breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / Job {{ job.job_number }}</div>
         <h1>Job {{ job.job_number }}</h1>
         <p class="page-sub">{{ job.customer_name }}</p>
     </div>
     <a class="btn secondary" href="{% url 'dashboard' %}">&larr; Back to jobs</a>
+</div> -->
+<div class="page-header">
+    <div>
+        <div class="breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a> / Job {{ job.job_number }}</div>
+        <h1>Job {{ job.job_number }}</h1>
+        <p class="page-sub">{{ job.customer_name }}</p>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn" id="scan-instrument-btn">
+            Scan Instrument
+        </button>
+        <a class="btn secondary" href="{% url 'dashboard' %}">&larr; Back to jobs</a>
+    </div>
 </div>
 
 <div class="card">
@@ -126,4 +139,116 @@
         </tbody>
     </table>
 </div>
+
+<!-- ==================== Scan Instrument Modal ==================== -->
+<div id="scan-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:8px; padding:24px; width:min(480px, 94vw); box-shadow:0 10px 40px rgba(0,0,0,.2);">
+        <h2 style="margin:0 0 12px; font-size:18px;">Scan Instrument</h2>
+        <p style="margin:0 0 16px; color:#555; font-size:14px;">
+            Click in the box below and scan the instrument QR code with your scanner.
+        </p>
+        <input id="scan-input" type="text" autocomplete="off"
+               placeholder="Waiting for scan…"
+               style="width:100%; padding:12px; font-size:16px; font-family:monospace; border:1.5px solid #ccc; border-radius:4px; margin-bottom:12px; box-sizing:border-box;">
+        <div id="scan-status" style="min-height:42px; margin-bottom:16px; font-size:14px; white-space:pre-line;"></div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+            <button type="button" class="btn secondary" id="scan-cancel">Cancel</button>
+            <button type="button" class="btn" id="scan-submit">Process</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const modal     = document.getElementById('scan-modal');
+    const input     = document.getElementById('scan-input');
+    const status    = document.getElementById('scan-status');
+    const btnOpen   = document.getElementById('scan-instrument-btn');
+    const btnCancel = document.getElementById('scan-cancel');
+    const btnSubmit = document.getElementById('scan-submit');
+
+    function openModal() {
+        modal.style.display = 'flex';
+        status.textContent = '';
+        status.style.color = '';
+        input.value = '';
+        setTimeout(() => input.focus(), 80);
+    }
+
+    function closeModal() {
+        modal.style.display = 'none';
+    }
+
+    btnOpen.addEventListener('click', openModal);
+    btnCancel.addEventListener('click', closeModal);
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.style.display === 'flex') {
+            closeModal();
+        }
+    });
+
+    async function processScan() {
+        const url = input.value.trim();
+        if (!url) {
+            status.style.color = '#a63232';
+            status.textContent = 'Please scan a QR code first.';
+            return;
+        }
+
+        status.style.color = '#b87500';
+        status.textContent = 'Fetching manufacturer page… please wait.';
+        btnSubmit.disabled = true;
+
+        try {
+            const resp = await fetch("{% url 'scan_instrument' job.pk %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}',
+                },
+                body: JSON.stringify({ url: url }),
+            });
+
+            const data = await resp.json();
+
+            if (!resp.ok) {
+                status.style.color = '#a63232';
+                let msg = data.error || 'Scan failed.';
+                if (data.scanned) {
+                    msg += '\n\nScanned data:\n'
+                         + 'Range: ' + (data.scanned.range || '—') + '\n'
+                         + 'Serial: ' + (data.scanned.serial || '—') + '\n'
+                         + 'Manufacturer: ' + (data.scanned.manufacturer || '—');
+                }
+                status.textContent = msg;
+            } else {
+                status.style.color = '#1f4e46';
+                status.textContent = data.message || data.warning || 'Success!';
+                // Reload so the certificate list shows the updated data
+                setTimeout(function () {
+                    location.reload();
+                }, 1600);
+            }
+        } catch (err) {
+            status.style.color = '#a63232';
+            status.textContent = 'Network error. Please try again.';
+        } finally {
+            btnSubmit.disabled = false;
+        }
+    }
+
+    btnSubmit.addEventListener('click', processScan);
+
+    // Hardware scanners usually send the data + Enter key
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            processScan();
+        }
+    });
+})();
+</script>
+
+
 {% endblock %}
