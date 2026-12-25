@@ -31,7 +31,7 @@
 .cr-table tbody tr:nth-child(even) td{background:#f7f8f9}
 .cr-sheet .cr-table input,.cr-sheet .cr-table select{height:30px;border-color:transparent;background:transparent}
 .cr-sheet .cr-table input:hover,.cr-sheet .cr-table select:hover{border-color:#c9ccd3;background:#fff}
-.cr-item,.cr-status,.cr-num{font-weight:600}.cr-accepted{color:#177245}.cr-rejected{color:#d92323}.cr-num,.cr-qty input{text-align:center}
+.cr-item,.cr-status,.cr-num{font-weight:600}.cr-accepted{color:#177245}.cr-rejected{color:#d92323}.cr-hold{color:#a15c00}.cr-num,.cr-qty input{text-align:center}
 .cr-remove{border:0;background:none;color:#9aa0aa;font-size:16px;cursor:pointer}.cr-remove:hover{color:#d92323}
 .cr-total td{font-weight:800}
 .cr-foot{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 14px;margin-top:16px;border-top:1px solid #e3e5ea;padding-top:13px}
@@ -57,7 +57,49 @@
 <div class="cr-field cr-span5"><label>Contract Matured Through PO</label><input type="text" name="cr_contract_through_po" list="crPo"></div>
 </div>
 <div class="cr-section"><div class="cr-section-head"><h2>Sections to be Reviewed in the Contract</h2></div><div class="cr-scroll"><table class="cr-table"><thead><tr><th style="width:38%">Section</th><th style="width:18%">As per Offer &amp; PO</th><th style="width:15%">Status (A/R)</th><th>Remarks (if any)</th></tr></thead><tbody id="crReviewBody"></tbody></table></div></div>
-<div class="cr-section"><div class="cr-section-head"><h2>Instruments</h2><button type="button" class="btn small" id="crAdd">+ Add Instrument</button></div><div class="cr-scroll"><table class="cr-table"><thead><tr><th>#</th><th>Instrument Name</th><th>Range</th><th>Make</th><th>Model</th><th>Quantity</th><th></th></tr></thead><tbody id="crInst"><tr><td class="cr-num">1</td><td><input type="text" name="cr_instrument_name" placeholder="Instrument name"></td><td><input type="text" name="cr_instrument_range" placeholder="e.g. 0 to 1000 bar"></td><td><input type="text" name="cr_instrument_make" placeholder="Make"></td><td><input type="text" name="cr_instrument_model" placeholder="Model"></td><td class="cr-qty"><input type="number" name="cr_instrument_quantity" min="0"></td><td><button type="button" class="cr-remove" aria-label="Remove row">×</button></td></tr></tbody><tfoot><tr class="cr-total"><td colspan="5" style="text-align:right">Total Quantity</td><td class="cr-num" id="crTotal">0</td><td></td></tr></tfoot></table></div></div>
+<div class="cr-section"><div class="cr-section-head">
+    <h2>Instruments</h2>
+    <button type="button" class="btn small" id="crAdd">+ Add Instrument</button>
+</div>
+<div class="cr-scroll">
+    <table class="cr-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Instrument Name</th>
+                <th>Range</th>
+                <th>Make</th>
+                <th>Model</th>
+                <th>Quantity</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody id="crInst">
+            <tr>
+                <td class="cr-num">1</td>
+                <td><input type="text" name="cr_instrument_name" placeholder="Instrument name"></td><td><input type="text" name="cr_instrument_range" placeholder="e.g. 0 to 1000 bar"></td>
+                <td><input type="text" name="cr_instrument_make" placeholder="Make"></td>
+                <td><input type="text" name="cr_instrument_model" placeholder="Model"></td>
+                <td class="cr-qty"><input type="number" name="cr_instrument_quantity" min="0"></td>
+                <td><select name="cr_instrument_status" class="cr-status cr-accepted" aria-label="Status">
+                    <option selected>Accepted</option><option>Rejected</option>
+                    <option>Hold</option></select>
+                    <input type="hidden" name="cr_instrument_line">
+                </td>
+                <td><button type="button" class="cr-remove" aria-label="Remove row">×</button></td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr class="cr-total">
+                <td colspan="5" style="text-align:right">Total Quantity</td>
+                <td class="cr-num" id="crTotal">0</td>
+                <td colspan="2"></td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+</div>
 <div class="cr-foot"><div class="cr-field "><label>Review Closed By</label><input type="text" name="cr_review_closed_by" list="crPeople"></div>
 <div class="cr-field "><label>Review Closed On</label><input type="date" name="cr_review_closed_on" ></div>
 <div class="cr-field "><label>Job Logged By</label><input type="text" name="cr_job_logged_by" list="crPeople"></div>
@@ -81,7 +123,7 @@ const blank=inst.rows[0].cloneNode(true), saved=JSON.parse($('cr-data').textCont
   const opts=['YES','NO','Available','Not Available','Required','Not Required','Full','Partial','N/A'].map(o=>`<option${o===def?' selected':''}>${o}</option>`).join('');
   $('crReviewBody').insertAdjacentHTML('beforeend',`<tr><td class="cr-item">${name}<input type="hidden" name="cr_review_section" value="${name}"></td><td><select name="cr_review_offer">${opts}</select></td><td><select name="cr_review_status" class="cr-status cr-accepted"><option>Accepted</option><option>Rejected</option></select></td><td><input type="text" name="cr_review_remarks" placeholder="—"></td></tr>`);
 });
-const paint=s=>{s.classList.toggle('cr-accepted',s.value==='Accepted');s.classList.toggle('cr-rejected',s.value==='Rejected');};
+const paint=s=>{s.classList.toggle('cr-accepted',s.value==='Accepted');s.classList.toggle('cr-rejected',s.value==='Rejected');s.classList.toggle('cr-hold',s.value==='Hold');};
 function refresh(sync){
   let t=0;[...inst.rows].forEach((r,i)=>{r.cells[0].textContent=i+1;t+=parseInt(q('cr_instrument_quantity',r).value)||0;});
   $('crTotal').textContent=t; if(sync)q('cr_quantity').value=t||'';
@@ -100,14 +142,27 @@ function prefill(only){
   if(want('scope_of_work')&&q('scope_of_work').value)setScope(q('scope_of_work').value);
   if(want('po_number')&&q('cr_contract_through_po').dataset.auto!=='no')q('cr_contract_through_po').value=q('po_number').value;
   if(!want('items')){refresh(false);return;}  
-const makes=[...inst.rows].map(r=>q('cr_instrument_make',r).value);
+  const keys=['name','range','make','model','quantity','status','line'];
+  const old=[...inst.rows].map(r=>Object.fromEntries(keys.map(k=>[k,q('cr_instrument_'+k,r).value])));
   const items=[...document.querySelectorAll('#line-items-body tr')].filter(r=>!r.querySelector('[name$="-DELETE"]:checked')).map(r=>{
     const v=s=>(r.querySelector(`[name$="-${s}"]`)||{}).value||'';
     const sel=r.querySelector('[name$="-instrument"]');
     const range=[v('range_from'),v('range_to')].filter(Boolean).join(' to ');
-    return v('instrument')&&{name:sel.selectedOptions?sel.selectedOptions[0].text:sel.value,range:range&&`${range} ${v('unit')}`.trim(),model:v('model'),quantity:v('quantity')};
+    return v('instrument')&&{line:(sel.name.match(/-(\d+)-/)||[])[1]||'',name:sel.selectedOptions?sel.selectedOptions[0].text:sel.value,range:range&&`${range} ${v('unit')}`.trim(),model:v('model'),quantity:v('quantity')};
   }).filter(Boolean);
-  if(items.length){inst.innerHTML='';items.forEach((it,i)=>{const r=addRow();for(const k in it)q('cr_instrument_'+k,r).value=it[k];q('cr_instrument_make',r).value=makes[i]||'';});}
+    if(items.length){
+        inst.innerHTML='';
+        const put=it=>{const r=addRow();for(const k in it)q('cr_instrument_'+k,r).value=it[k];paint(q('cr_instrument_status',r));};
+        items.forEach(it=>{
+        // Carry Make and Status over from the matching row.
+        let i=old.findIndex(o=>o.name===it.name&&o.model===it.model);
+        if(i<0)i=old.findIndex(o=>o.line===it.line&&o.name===it.name);
+        const prev=i<0?null:old.splice(i,1)[0];
+        put({...it,make:prev?prev.make:'',status:prev?prev.status:'Accepted'});
+        });
+        // On the edit page, rejected instruments have no line item, so keep their rows.
+        if(isEdit)old.filter(o=>o.status==='Rejected'&&o.name).forEach(o=>put({...o,line:''}));
+    }
   refresh(false);
 }
 function restore(){
@@ -127,8 +182,7 @@ function restore(){
   });
   refresh(false);
 }
-// let restored=Object.keys(saved).length>0; if(restored)restore();
-// if(JSON.parse($('cr-prefill').textContent))restored=false;
+const isEdit=typeof JSON.parse($('cr-prefill').textContent)==='boolean';
 let filled=Object.keys(saved).length>0; if(filled)restore();
 // Job-page fields changed since the page loaded; only these are copied into a filled review.
 const changed=new Set();
@@ -139,10 +193,12 @@ form.addEventListener('click',e=>{if(e.target.closest('#add-row,.remove-row'))ch
 form.addEventListener('submit',e=>{
     const decision=e.submitter&&e.submitter.name==='cr_decision'?e.submitter.value:'';
     if(decision){
-    const rejected=[...dlg.querySelectorAll('.cr-status')].some(s=>s.value==='Rejected');
+    const notAccepted=[...dlg.querySelectorAll('.cr-status')].some(s=>s.value!=='Accepted');
+    const allRejected=[...inst.rows].every(r=>q('cr_instrument_status',r).value==='Rejected');
     let error='';
-    if(decision==='accept'&&rejected)error='Some rows are marked Rejected. Use Partial Accept, or mark them Accepted.';
-    if(decision==='partial'&&!rejected)error='Nothing is marked Rejected. Use Accept instead.';
+    if(decision==='accept'&&notAccepted)error='Some rows are Rejected or on Hold. Use Partial Accept, or mark them Accepted.';
+    if(decision==='partial'&&!notAccepted)error='Every row is Accepted. Use Accept instead.';
+    if(decision==='partial'&&allRejected)error='Every instrument is rejected. Use Reject instead.';
     $('crError').textContent=error;
     if(error)e.preventDefault(); else setTimeout(()=>dlg.querySelectorAll('.cr-actions button').forEach(b=>b.disabled=true));
     return;

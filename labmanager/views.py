@@ -147,11 +147,6 @@ def _contract_review_data(post):
     """Contract Review pop-up fields (prefixed cr_)."""
     return {k: post.getlist(k) for k in post if k.startswith("cr_") and k != "cr_decision"}
 
-def _drop_rejected_sections(data):
-    """Remove the rows marked Rejected from the Sections to be Reviewed table."""
-    keep = [s != "Rejected" for s in data.get("cr_review_status", [])]
-    for key in ("cr_review_section", "cr_review_offer", "cr_review_status", "cr_review_remarks"):
-        data[key] = [v for v, k in zip(data.get(key, []), keep) if k]
 
 def _rejected_contracts(search, date_from, date_to):
     rows = []
@@ -178,8 +173,14 @@ def _rejected_line_forms(post, formset):
     }
     return [f for i, f in enumerate(formset.forms) if str(i) in indexes and f.cleaned_data]
 
-def _has_rejection(post):
-    return "Rejected" in post.getlist("cr_review_status") + post.getlist("cr_instrument_status")
+def _not_all_accepted(post):
+    """True if any section or instrument row is Rejected or on Hold."""
+    statuses = post.getlist("cr_review_status") + post.getlist("cr_instrument_status")
+    return any(s != "Accepted" for s in statuses)
+
+def _all_instruments_rejected(post):
+    statuses = post.getlist("cr_instrument_status")
+    return bool(statuses) and all(s == "Rejected" for s in statuses)
 
 @login_required
 @user_passes_test(is_lab_head)
@@ -212,8 +213,8 @@ def job_create(request):
         )
         rejected_forms, new_quantity = [], None
 
-        if valid and decision == "accept" and _has_rejection(request.POST):
-            messages.error(request, "Some rows are marked Rejected. Use Partial Accept, or mark them Accepted.")
+        if valid and decision == "accept" and _not_all_accepted(request.POST):
+            messages.error(request, "Some rows are Rejected or on Hold. Use Partial Accept, or mark them Accepted.")
             valid = False
 
         if valid and decision == "partial":
@@ -222,10 +223,10 @@ def job_create(request):
             new_quantity = job_form.cleaned_data["quantity"] - sum(
                 f.cleaned_data.get("quantity") or 0 for f in rejected_forms
             )
-            if not _has_rejection(request.POST):
-                messages.error(request, "Nothing is marked Rejected. Use Accept instead.")
+            if not _not_all_accepted(request.POST):
+                messages.error(request, "Every row is Accepted. Use Accept instead.")
                 valid = False
-            elif new_quantity <= 0 or (rejected_forms and not kept):
+            elif _all_instruments_rejected(request.POST) or new_quantity <= 0 or (rejected_forms and not kept):
                 messages.error(request, "Every instrument is rejected. Use Reject instead.")
                 valid = False
 
@@ -268,8 +269,6 @@ def job_create(request):
                 doc_formset.save()
                 _notify_new_assignments(job, line_items)
                 review_data = _contract_review_data(request.POST)
-                if decision == "partial":
-                    _drop_rejected_sections(review_data)
                 review =ContractReview.objects.create(
                     job=job,
                     data=review_data,
@@ -325,10 +324,13 @@ def job_edit(request, pk):
         )
 
         decision = request.POST.get("cr_decision")
-        rejected_rows = "Rejected" in request.POST.getlist("cr_review_status")
+        not_accepted = _not_all_accepted(request.POST)
         decision_error = {
-            "accept": rejected_rows and "Some rows are marked Rejected. Use Partial Accept.",
-            "partial": not rejected_rows and "Nothing is marked Rejected. Use Accept.",
+            "accept": not_accepted and "Some rows are Rejected or on Hold. Use Partial Accept.",
+            "partial": (
+                "Every instrument is rejected. Use Reject." if _all_instruments_rejected(request.POST)
+                else not not_accepted and "Every row is Accepted. Use Accept."
+            ),
             "reject": "",
         }.get(decision, "Choose Accept, Partial Accept or Reject in the Contract Review.")
         if decision_error:
@@ -481,8 +483,6 @@ def job_edit(request, pk):
                     line_item.sync_pressure_media()
 
                 review_data = _contract_review_data(request.POST)
-                if decision == "partial":
-                    _drop_rejected_sections(review_data)
                 review, _ =ContractReview.objects.update_or_create(
                     job=job,
                     defaults={

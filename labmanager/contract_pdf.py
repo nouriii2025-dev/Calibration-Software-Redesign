@@ -65,8 +65,11 @@ def build_pdf(review):
     story.append(table([["Section", "As per Offer & PO", "Status", "Remarks"]] + sections, [74, 32, 24, 56]))
 
     instruments = column_rows([f"cr_instrument_{k}" for k in ("name", "range", "make", "model", "quantity")])
+    statuses = data.get("cr_instrument_status", [])
+    instruments = [row + [statuses[i] if i < len(statuses) else "Accepted"] for i, row in enumerate(instruments)]
     story.append(Paragraph("Instruments", styles["Heading3"]))
-    story.append(table([["Instrument", "Range", "Make", "Model", "Qty"]] + instruments, [56, 46, 34, 34, 16]))
+    story.append(table([["Instrument", "Range", "Make", "Model", "Qty", "Status"]] + instruments,
+                       [48, 40, 30, 32, 14, 22]))
 
     sign_off = [(label, first(key)) for label, key in (
         ("Review Closed By", "cr_review_closed_by"), ("Review Closed On", "cr_review_closed_on"),
