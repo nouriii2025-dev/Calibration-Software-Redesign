@@ -28,4 +28,6 @@ urlpatterns = [
     path("master-data/<int:pk>/download/", views.master_data_download, name="master_data_download"),
     path("master-data/<int:pk>/edit/", views.master_data_edit, name="master_data_edit"),
     path("master-data/<int:pk>/delete/", views.master_data_delete, name="master_data_delete"),
+    path("documents/<int:pk>/", views.document_download, name="document_download"),
+    path("rejected-reviews/<int:pk>/pdf/", views.rejected_review_pdf, name="rejected_review_pdf"),
 ]

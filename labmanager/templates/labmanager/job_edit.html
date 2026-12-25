@@ -7,6 +7,29 @@
 
 {% block content %}
 
+<style>
+.doc-list { list-style: none; margin: 0; padding: 0; }
+.doc-item { display: flex; align-items: center; gap: .85rem; padding: .7rem 0; border-bottom: 1px solid var(--border); }
+.doc-type { flex: 0 0 2.6rem; height: 3.1rem; display: flex; align-items: flex-end; justify-content: center; padding-bottom: .4rem;
+    border: 1px solid var(--border); border-radius: 4px 12px 4px 4px; background: var(--primary-soft); color: var(--primary-dark);
+    font-size: .68rem; font-weight: 700; text-transform: uppercase; }
+.doc-main { flex: 1; min-width: 0; }
+.doc-main input { width: 100%; max-width: 28rem; }
+.doc-main input[readonly] { border-color: transparent; padding-left: 0; font-weight: 600; }
+.doc-main b, .doc-main small { display: block; overflow-wrap: anywhere; }
+.doc-main small { color: var(--muted); margin-top: .2rem; }
+.doc-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+.doc-item.removed .doc-main, .doc-item.removed .doc-type { opacity: .45; text-decoration: line-through; }
+.doc-empty { color: var(--muted); padding: .5rem 0; }
+.doc-drop { position: relative; display: block; margin-top: 1rem; padding: 1.3rem; text-align: center; cursor: pointer;
+    border: 2px dashed var(--border); border-radius: var(--radius); }
+.doc-drop:hover, .doc-drop.over, .doc-drop:focus-within { border-color: var(--primary); background: var(--primary-soft); }
+.doc-drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.doc-drop strong { display: block; color: var(--primary); }
+.doc-drop span { color: var(--muted); font-size: .85rem; }
+@media (max-width: 640px) { .doc-item { flex-wrap: wrap; } .doc-actions { width: 100%; } }
+</style>
+
 <div class="page-header">
     <div>
         <div class="breadcrumb">
@@ -33,85 +56,7 @@
 
     {% csrf_token %}
 
-    <!-- ========================================================= -->
-    <!-- JOB DETAILS -->
-    <!-- ========================================================= -->
-
-    <!-- <div class="card">
-
-        <h2>Job Details</h2>
-
-        <div class="row">
-
-            <div>
-                <label>Job Number</label>
-
-                <input
-                    type="text"
-                    value="{{ job.job_number }}"
-                    disabled
-                >
-
-                <p class="muted">
-                    Job number cannot be changed.
-                </p>
-            </div>
-
-            <div>
-                <label>PO Number</label>
-                {{ job_form.po_number }}
-            </div>
-
-        </div>
-
-
-        <label>Customer Name</label>
-        {{ job_form.customer_name }}
-
-
-        <label>Customer Address</label>
-        {{ job_form.customer_address }}
-
-
-        <div class="row">
-
-            <div>
-                <label>
-                    Quantity
-                </label>
-
-                {{ job_form.quantity }}
-
-                <p class="muted">
-                    Changing quantity may add or release certificate slots.
-                </p>
-            </div>
-
-
-            <div>
-                <label>
-                    Committed Date
-                </label>
-
-                {{ job_form.committed_date }}
-            </div>
-
-        </div>
-
-
-        {% for field in job_form %}
-
-            {% for error in field.errors %}
-
-                <p class="form-error">
-                    {{ field.label }}: {{ error }}
-                </p>
-
-            {% endfor %}
-
-        {% endfor %}
-
-    </div> -->
+  
     <div class="card">
 
     <h2>Job Details</h2>
@@ -189,6 +134,13 @@
             <p class="muted">
                 Changing quantity may add or release certificate slots.
             </p>
+        </div>
+
+        <div>
+            <label>Instrument Selection</label>
+            <div style="max-height:150px; overflow-y:auto; border:1px solid #d0d5dd; border-radius:6px; padding:0.5rem 0.75rem;">
+                {{ job_form.instruments }}
+            </div>
         </div>
 
         <div>
@@ -462,91 +414,51 @@
     <!-- ========================================================= -->
 
     <div class="card">
-
         <h2>Documents</h2>
-
         {{ doc_formset.management_form }}
 
-        <table id="documents-table">
-
-            <thead>
-
-                <tr>
-
-                    <th style="width:45%">
-                        Document Name
-                    </th>
-
-                    <th style="width:45%">
-                        File
-                    </th>
-
-                    <th></th>
-
-                </tr>
-
-            </thead>
-
-
-            <tbody id="documents-body">
-
-                {% for form in doc_formset %}
-
-                <tr class="document-row">
-
-                    {{ form.id }}
-
-                    <td>
-
+        <ul class="doc-list">
+        {% for form in doc_formset %}
+            {% with doc=form.instance %}
+            <li class="doc-item">
+                {{ form.id }}
+                <span class="doc-type" aria-hidden="true"></span>
+                <div class="doc-main">
+                    {% if doc.name == "Contract Review" %}
+                        <input type="text" name="{{ form.name.html_name }}" value="{{ doc.name }}" readonly aria-label="Document name">
+                    {% else %}
                         {{ form.name }}
+                    {% endif %}
+                    <small data-file="{{ doc.file.name }}">
+                        <span class="doc-filename"></span> · added {{ doc.uploaded_at|date:"d M Y" }}
+                        {% if doc.name == "Contract Review" %}· updated on every save{% endif %}
+                    </small>
+                    {{ form.name.errors }}{{ form.file.errors }}
+                </div>
+                <div class="doc-actions">
+                    <a class="btn secondary small" href="{% url 'document_download' doc.pk %}" target="_blank">View</a>
+                    <a class="btn secondary small" href="{% url 'document_download' doc.pk %}?download=1">Download</a>
+                    {% if doc.name != "Contract Review" %}
+                        <button type="button" class="btn secondary small doc-remove">Remove</button>
+                        <span hidden>{{ form.DELETE }}</span>
+                    {% endif %}
+                </div>
+            </li>
+            {% endwith %}
+        {% empty %}
+            <li class="doc-empty">No documents on this job yet.</li>
+        {% endfor %}
+        </ul>
 
-                    </td>
-
-
-                    <td>
-
-                        {% if form.instance.file %}
-
-                            <div class="muted">
-                                Current file:
-                                {{ form.instance.file.name }}
-                            </div>
-
-                        {% endif %}
-
-                        {{ form.file }}
-
-                    </td>
-
-
-                    <td>
-
-                        {{ form.DELETE }}
-
-                    </td>
-
-                </tr>
-
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
-
-        <button
-            type="button"
-            class="btn secondary small"
-            id="add-doc"
-            style="margin-top:0.75rem;">
-
-            + Add document
-
-        </button>
-
+        <label class="doc-drop" id="doc-drop">
+            <input type="file" name="new_documents" id="new-documents" multiple>
+            <strong>Add documents</strong>
+            <span>Drop files here or click to choose. They upload when you save changes.</span>
+        </label>
+        <ul class="doc-list" id="doc-queue" aria-live="polite"></ul>
     </div>
 
-
+    {% include "labmanager/contract_review.html" %}
     <!-- ========================================================= -->
     <!-- ACTIONS -->
     <!-- ========================================================= -->
@@ -674,203 +586,9 @@
 
     </tbody>
 
-
-    <tbody id="document-empty-row">
-
-        <tr class="document-row">
-
-            <td>
-                {{ doc_formset.empty_form.name }}
-            </td>
-
-            <td>
-                {{ doc_formset.empty_form.file }}
-            </td>
-
-            <td>
-
-                <button
-                    type="button"
-                    class="remove-row">
-
-                    ✕
-
-                </button>
-
-            </td>
-
-        </tr>
-
-    </tbody>
-
 </table>
 
 
-<!-- <script>
-
-function makeAdder(
-    addBtnId,
-    bodyId,
-    emptyRowId,
-    prefix
-) {
-    const addBtn = document.getElementById(addBtnId);
-    const body = document.getElementById(bodyId);
-    const totalForms = document.querySelector(
-        `#id_${prefix}-TOTAL_FORMS`
-    );
-
-    if (!addBtn || !body || !totalForms) {
-        return;
-    }
-
-    /* =========================================================
-       ADD NEW ROW
-       ========================================================= */
-
-    addBtn.addEventListener('click', function () {
-
-        const idx = parseInt(totalForms.value, 10);
-
-        const template = document
-            .getElementById(emptyRowId)
-            .querySelector('tr');
-
-        const newRow = template.cloneNode(true);
-
-        newRow.innerHTML = newRow.innerHTML.replace(
-            /__prefix__/g,
-            idx
-        );
-
-        body.appendChild(newRow);
-
-        totalForms.value = idx + 1;
-
-        /* New rows don't have a database ID,
-           so they can simply be removed. */
-
-        const removeBtn =
-            newRow.querySelector('.remove-row');
-
-        if (removeBtn) {
-            removeBtn.addEventListener('click', function () {
-                newRow.remove();
-            });
-        }
-    });
-
-
-    /* =========================================================
-       EXISTING ROWS
-       ========================================================= */
-
-    body.querySelectorAll('.line-item-row, .document-row')
-        .forEach(function (row) {
-
-            const removeBtn =
-                row.querySelector('.remove-row');
-
-            if (!removeBtn) {
-                return;
-            }
-
-            removeBtn.addEventListener('click', function () {
-
-                /*
-                 * If this row has a DELETE checkbox,
-                 * it is an existing database record.
-                 */
-
-                const deleteCheckbox =
-                    row.querySelector(
-                        'input[type="checkbox"][name$="-DELETE"]'
-                    );
-
-                if (deleteCheckbox) {
-
-                    deleteCheckbox.checked = true;
-
-                    row.style.display = 'none';
-
-                } else {
-
-                    /*
-                     * New unsaved row.
-                     * It can safely be removed from the DOM.
-                     */
-
-                    row.remove();
-                }
-            });
-        });
-}
-
-
-/* =============================================================
-   LINE ITEMS
-   ============================================================= */
-
-makeAdder(
-    'add-row',
-    'line-items-body',
-    'line-item-empty-row',
-    'line_items'
-);
-
-
-/* =============================================================
-   DOCUMENTS
-   ============================================================= */
-
-makeAdder(
-    'add-doc',
-    'documents-body',
-    'document-empty-row',
-    'documents'
-);
-
-body.querySelectorAll('.line-item-row, .document-row')
-    .forEach(function (row) {
-
-        const removeExistingBtn =
-            row.querySelector('.remove-existing-row');
-
-        if (removeExistingBtn) {
-
-            removeExistingBtn.addEventListener(
-                'click',
-                function () {
-
-                    const deleteCheckbox =
-                        row.querySelector(
-                            'input[type="checkbox"][name$="-DELETE"]'
-                        );
-
-                    if (deleteCheckbox) {
-                        deleteCheckbox.checked = true;
-                    }
-
-                    row.style.display = 'none';
-                }
-            );
-        }
-
-        const removeNewBtn =
-            row.querySelector('.remove-row');
-
-        if (removeNewBtn) {
-
-            removeNewBtn.addEventListener(
-                'click',
-                function () {
-                    row.remove();
-                }
-            );
-        }
-    });
-
-</script> -->
 
 <script>
 
@@ -1004,19 +722,56 @@ makeAdder(
     'line_items'
 );
 
+/* Documents */
+(function () {
+    const input = document.getElementById('new-documents');
+    const drop = document.getElementById('doc-drop');
+    const queue = document.getElementById('doc-queue');
+    let files = [];
 
-/* =============================================================
-   DOCUMENTS
-   ============================================================= */
+    const extension = name => (name.includes('.') ? name.split('.').pop() : 'file').slice(0, 4);
 
-makeAdder(
-    'add-doc',
-    'documents-body',
-    'document-empty-row',
-    'documents'
-);
+    document.querySelectorAll('.doc-item').forEach(item => {
+        const info = item.querySelector('small');
+        const name = info.dataset.file.split('/').pop();
+        info.querySelector('.doc-filename').textContent = name;
+        item.querySelector('.doc-type').textContent = extension(name);
+        const button = item.querySelector('.doc-remove');
+        if (!button) return;
+        button.addEventListener('click', () => {
+            const box = item.querySelector('input[name$="-DELETE"]');
+            box.checked = !box.checked;
+            item.classList.toggle('removed', box.checked);
+            button.textContent = box.checked ? 'Undo' : 'Remove';
+        });
+    });
+
+    function sync() {
+        const data = new DataTransfer();
+        files.forEach(f => data.items.add(f));
+        input.files = data.files;
+        queue.textContent = '';
+        files.forEach((file, i) => {
+            const item = document.createElement('li');
+            item.className = 'doc-item';
+            item.innerHTML = '<span class="doc-type"></span><div class="doc-main"><b></b><small></small></div>'
+                + '<button type="button" class="btn secondary small">Remove</button>';
+            item.querySelector('.doc-type').textContent = extension(file.name);
+            item.querySelector('b').textContent = file.name;
+            item.querySelector('small').textContent = 'Ready to upload · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
+            item.querySelector('button').addEventListener('click', () => { files.splice(i, 1); sync(); });
+            queue.appendChild(item);
+        });
+    }
+
+    function add(list) { files = files.concat(Array.from(list)); sync(); }
+
+    input.addEventListener('change', () => add(input.files));
+    ['dragenter', 'dragover'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', e => add(e.dataTransfer.files));
+})();
 
 </script>
-
 
 {% endblock %}

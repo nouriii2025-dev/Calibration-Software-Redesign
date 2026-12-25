@@ -1,0 +1,24 @@
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+
+# Django database
+db.sqlite3
+
+# Django collected static files
+staticfiles/
+
+# Environment variables and secrets
+.env
+
+# Logs
+*.log
+startup_log.txt
+
+# Uploaded job documents
+media/job_documents/

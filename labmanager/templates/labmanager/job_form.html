@@ -65,6 +65,13 @@
                 {{ job_form.quantity }}
             </div>
             <div>
+                <label>Instrument Selection</label>
+                <div style="max-height:150px; overflow-y:auto; border:1px solid #d0d5dd; border-radius:6px; padding:0.5rem 0.75rem;">
+                    {{ job_form.instruments }}
+                </div>
+                <p class="muted">Select all instruments required for this job.</p>
+            </div>
+            <div>
                 <label>Committed Date</label>
                 {{ job_form.committed_date }}
             </div>
@@ -180,6 +187,7 @@
     </div>
 
     <div style="display:flex;gap:0.75rem;"><button type="submit" class="btn">Create Job</button><a class="btn secondary" href="{% url 'dashboard' %}">Cancel</a></div>
+    {% if not is_edit %}{% include "labmanager/contract_review.html" %}{% endif %}
 </form>
 
 <!-- Empty-form templates used to clone new rows client-side -->

@@ -1,4 +1,5 @@
 from django import forms
+from django.db import models
 from django.contrib.auth.forms import UserCreationForm
 from django.forms import inlineformset_factory
 from django.core.exceptions import ValidationError
@@ -46,6 +47,7 @@ class JobForm(forms.ModelForm):
             "location",
             "po_number",
             "quantity",
+            "instruments",
             "committed_date",
         ]
 
@@ -82,7 +84,29 @@ class JobForm(forms.ModelForm):
                     "type": "date"
                 }
             ),
+            "instruments": forms.CheckboxSelectMultiple(),
         }
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Active instruments only, plus any already attached to this job
+        # (so a later-deactivated instrument doesn't silently disappear).
+        qs = Instrument.objects.filter(is_active=True)
+        if self.instance and self.instance.pk:
+            qs = Instrument.objects.filter(
+                models.Q(is_active=True)
+                | models.Q(pk__in=self.instance.instruments.values_list("pk", flat=True))
+            )
+        field = self.fields["instruments"]
+        field.queryset = qs.order_by("name")
+        field.label = "Instrument Selection"
+
+        # Required for new jobs; old jobs with no instruments can still be edited.
+        field.required = not (
+            self.instance
+            and self.instance.pk
+            and not self.instance.instruments.exists()
+        )
 
 
 class JobLineItemForm(forms.ModelForm):

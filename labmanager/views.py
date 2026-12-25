@@ -21,12 +21,16 @@ import logging
 
 import json
 import re
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from .extractor import (
     extract, ExtractError,
     pick_serial, pick_range, pick_manufacturer, pick_accuracy
 )
+from .contract_pdf import build_pdf, save_to_documents
+
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +75,7 @@ def dashboard(request):
         jobs = Job.objects.all()
     else:
         jobs = Job.objects.filter(line_items__assigned_to=request.user).distinct()
-
+    jobs = jobs.select_related("contract_review")
     # --- Filters (all optional, combine with AND) ---
     search_query = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "").strip()
@@ -117,19 +121,65 @@ def dashboard(request):
     if status_filter in ("complete", "partial", "unassigned"):
         jobs_list = [j for j in jobs_list if j.assignment_status == status_filter]
 
+    total_jobs = len(jobs_list) if not status_filter else (complete_count + partial_count + unassigned_count)
+
+    # Rejected contracts have no job, so they are added to the table separately.
+    if request.user.is_lab_head and not status_filter:
+        rejected = _rejected_contracts(search_query, date_from, date_to)
+        jobs_list = sorted(jobs_list + rejected, key=lambda row: row.created_at, reverse=True)
+
+
     context = {
         "jobs": jobs_list,
         "search_query": search_query,
         "status_filter": status_filter,
         "date_from": date_from,
         "date_to": date_to,
-        "total_jobs": len(jobs_list) if not status_filter else (complete_count + partial_count + unassigned_count),
+        "total_jobs": total_jobs,
         "complete_count": complete_count,
         "partial_count": partial_count,
         "unassigned_count": unassigned_count,
     }
     return render(request, "labmanager/dashboard.html", context)
 
+
+def _contract_review_data(post):
+    """Contract Review pop-up fields (prefixed cr_)."""
+    return {k: post.getlist(k) for k in post if k.startswith("cr_") and k != "cr_decision"}
+
+def _drop_rejected_sections(data):
+    """Remove the rows marked Rejected from the Sections to be Reviewed table."""
+    keep = [s != "Rejected" for s in data.get("cr_review_status", [])]
+    for key in ("cr_review_section", "cr_review_offer", "cr_review_status", "cr_review_remarks"):
+        data[key] = [v for v, k in zip(data.get(key, []), keep) if k]
+
+def _rejected_contracts(search, date_from, date_to):
+    rows = []
+    for review in ContractReview.objects.filter(status=ContractReview.Status.REJECTED, job__isnull=True):
+        info = review.data.get("job", {})
+        text = f"{info.get('customer_name', '')} {info.get('po_number', '')}".lower()
+        committed = info.get("committed_date", "")
+        if search and search.lower() not in text:
+            continue
+        if date_from and (not committed or committed < date_from):
+            continue
+        if date_to and (not committed or committed > date_to):
+            continue
+        review.is_rejected = True
+        review.info = info
+        rows.append(review)
+    return rows
+
+def _rejected_line_forms(post, formset):
+    """Line item forms whose pop-up instrument row is marked Rejected."""
+    indexes = {
+        line for line, status in zip(post.getlist("cr_instrument_line"), post.getlist("cr_instrument_status"))
+        if status == "Rejected" and line
+    }
+    return [f for i, f in enumerate(formset.forms) if str(i) in indexes and f.cleaned_data]
+
+def _has_rejection(post):
+    return "Rejected" in post.getlist("cr_review_status") + post.getlist("cr_instrument_status")
 
 @login_required
 @user_passes_test(is_lab_head)
@@ -141,11 +191,70 @@ def job_create(request):
         line_item_formset = JobLineItemFormSet(request.POST, instance=Job(), prefix="line_items")
         doc_formset = JobDocumentFormSet(request.POST, request.FILES, instance=Job(), prefix="documents")
 
-        if job_form.is_valid() and line_item_formset.is_valid() and doc_formset.is_valid():
+        decision = request.POST.get("cr_decision")
+
+        if decision == "reject":
+            # Keep a record of the review, but create no job.
+            data = _contract_review_data(request.POST)
+            data["job"] = {
+                k: request.POST.get(k) or request.POST.get(f"cr_{k}", "")
+                for k in ("customer_name", "po_number", "quantity", "committed_date")
+            }
+            ContractReview.objects.create(data=data, status=ContractReview.Status.REJECTED)
+            messages.success(request, "Contract rejected. No job was created.")
+            return redirect("dashboard")
+
+        valid = (
+            decision in ("accept", "partial")
+            and job_form.is_valid()
+            and line_item_formset.is_valid()
+            and doc_formset.is_valid()
+        )
+        rejected_forms, new_quantity = [], None
+
+        if valid and decision == "accept" and _has_rejection(request.POST):
+            messages.error(request, "Some rows are marked Rejected. Use Partial Accept, or mark them Accepted.")
+            valid = False
+
+        if valid and decision == "partial":
+            rejected_forms = _rejected_line_forms(request.POST, line_item_formset)
+            kept = [f for f in line_item_formset.forms if f.cleaned_data and f not in rejected_forms]
+            new_quantity = job_form.cleaned_data["quantity"] - sum(
+                f.cleaned_data.get("quantity") or 0 for f in rejected_forms
+            )
+            if not _has_rejection(request.POST):
+                messages.error(request, "Nothing is marked Rejected. Use Accept instead.")
+                valid = False
+            elif new_quantity <= 0 or (rejected_forms and not kept):
+                messages.error(request, "Every instrument is rejected. Use Reject instead.")
+                valid = False
+
+        if decision and not valid:
+            errors = [f"{f}: {' '.join(e)}" for f, e in job_form.errors.items()]
+            for i, row in enumerate(line_item_formset.errors, 1):
+                errors += [f"Line {i} {f}: {' '.join(e)}" for f, e in row.items()]
+            errors += list(line_item_formset.non_form_errors())
+            errors += [f"Document {f}: {' '.join(e)}" for row in doc_formset.errors for f, e in row.items()]
+            if errors:
+                messages.error(request, "Job not created. " + " | ".join(errors))
+
+        if valid:
             with transaction.atomic():
                 job = job_form.save(commit=False)
                 job.created_by = request.user
+                if new_quantity is not None:
+                    job.quantity = new_quantity
                 job.save()
+                job_form.save_m2m()
+
+                if rejected_forms:
+                    # Skip the rejected rows, and drop instruments no accepted row uses.
+                    for f in rejected_forms:
+                        f.cleaned_data["DELETE"] = True
+                    job.instruments.remove(*(
+                        {f.cleaned_data["instrument"] for f in rejected_forms}
+                        - {f.cleaned_data["instrument"] for f in kept}
+                    ))
 
                 # Generate the fixed pool of certificates for this job's quantity.
                 for _ in range(job.quantity):
@@ -158,9 +267,18 @@ def job_create(request):
                     li.assign_certificates()
                 doc_formset.save()
                 _notify_new_assignments(job, line_items)
+                review_data = _contract_review_data(request.POST)
+                if decision == "partial":
+                    _drop_rejected_sections(review_data)
+                review =ContractReview.objects.create(
+                    job=job,
+                    data=review_data,
+                    status=ContractReview.Status.PARTIAL if decision == "partial" else ContractReview.Status.ACCEPTED,
+                )
+                save_to_documents(job, review)
 
             messages.success(request, f"Job {job.job_number} created with {job.quantity} certificates.")
-            return redirect("job_detail", pk=job.pk)
+            return redirect("dashboard")
     else:
         job_form = JobForm()
         line_item_formset = JobLineItemFormSet(prefix="line_items")
@@ -175,6 +293,7 @@ def job_create(request):
             "line_item_formset": line_item_formset,
             "doc_formset": doc_formset,
             "next_job_number": next_job_number,
+            "cr_data": _contract_review_data(request.POST),
         },
     )
 
@@ -205,44 +324,37 @@ def job_edit(request, pk):
             prefix="documents",
         )
 
+        decision = request.POST.get("cr_decision")
+        rejected_rows = "Rejected" in request.POST.getlist("cr_review_status")
+        decision_error = {
+            "accept": rejected_rows and "Some rows are marked Rejected. Use Partial Accept.",
+            "partial": not rejected_rows and "Nothing is marked Rejected. Use Accept.",
+            "reject": "",
+        }.get(decision, "Choose Accept, Partial Accept or Reject in the Contract Review.")
+        if decision_error:
+            messages.error(request, decision_error)
+
         if (
             job_form.is_valid()
             and line_item_formset.is_valid()
             and doc_formset.is_valid()
+            and not decision_error
         ):
 
             with transaction.atomic():
-
                 old_quantity = job.quantity
-
-                # -------------------------------------------------
-                # SAVE JOB
-                # -------------------------------------------------
-
                 job = job_form.save()
-
                 new_quantity = job.quantity
-
-                # -------------------------------------------------
-                # SAVE LINE ITEMS
-                # -------------------------------------------------
-
                 line_item_formset.instance = job
-                # line_items = line_item_formset.save()
                 previous_assignments = {li.pk: li.assigned_to_id for li in job.line_items.all()}
                 line_items = line_item_formset.save()
                 _notify_new_assignments(job, line_items, previous_assignments)
-
-                # -------------------------------------------------
-                # SAVE DOCUMENTS
-                # -------------------------------------------------
-
+                for upload in request.FILES.getlist("new_documents"):
+                    JobDocument.objects.create(
+                        job=job, name=upload.name.rsplit(".", 1)[0][:200], file=upload
+                    )
                 doc_formset.instance = job
                 doc_formset.save()
-
-                # -------------------------------------------------
-                # CERTIFICATE COUNT
-                # -------------------------------------------------
 
                 current_certificate_count = (
                     job.certificates.count()
@@ -368,6 +480,22 @@ def job_edit(request, pk):
                     line_item.assign_certificates()
                     line_item.sync_pressure_media()
 
+                review_data = _contract_review_data(request.POST)
+                if decision == "partial":
+                    _drop_rejected_sections(review_data)
+                review, _ =ContractReview.objects.update_or_create(
+                    job=job,
+                    defaults={
+                        "data": review_data,
+                        "status": {
+                            "accept": ContractReview.Status.ACCEPTED,
+                            "partial": ContractReview.Status.PARTIAL,
+                            "reject": ContractReview.Status.REJECTED,
+                        }[decision],
+                    },
+                )  
+                save_to_documents(job, review)      
+
             messages.success(
                 request,
                 f"Job {job.job_number} updated successfully."
@@ -396,25 +524,6 @@ def job_edit(request, pk):
             prefix="documents",
         )
 
-        # if request.method == "POST":
-        #     print("JOB FORM ERRORS:", job_form.errors)
-        #     print(
-        #         "LINE ITEM ERRORS:",
-        #         line_item_formset.errors
-        #     )
-        #     print(
-        #         "LINE ITEM NON FORM ERRORS:",
-        #         line_item_formset.non_form_errors()
-        #     )
-        #     print(
-        #         "DOCUMENT ERRORS:",
-        #         doc_formset.errors
-        #     )
-        #     print(
-        #         "DOCUMENT NON FORM ERRORS:",
-        #         doc_formset.non_form_errors()
-        #     )
-
     return render(
         request,
         "labmanager/job_edit.html",
@@ -423,6 +532,9 @@ def job_edit(request, pk):
             "job_form": job_form,
             "line_item_formset": line_item_formset,
             "doc_formset": doc_formset,
+            "cr_data": _contract_review_data(request.POST) if request.method == "POST"
+                else getattr(getattr(job, "contract_review", None), "data", {}),
+            "cr_prefill": request.method != "POST",
         },
     )
 
@@ -1837,3 +1949,24 @@ def scan_instrument(request, pk):
             "accuracy": accuracy,
         }
     })
+
+
+
+@login_required
+def document_download(request, pk):
+    document = get_object_or_404(JobDocument, pk=pk)
+    if not document.file or not document.file.storage.exists(document.file.name):
+        raise Http404("File not found.")
+    name = document.file.name.rsplit("/", 1)[-1]
+    # PDFs open in the browser (for printing) unless ?download=1 is used.
+    return FileResponse(document.file.open("rb"), filename=name,
+                        as_attachment="download" in request.GET or not name.lower().endswith(".pdf"))
+
+
+@login_required
+@user_passes_test(is_lab_head)
+def rejected_review_pdf(request, pk):
+    review = get_object_or_404(ContractReview, pk=pk, job__isnull=True)
+    response = HttpResponse(build_pdf(review), content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="Contract_Review_rejected_{pk}.pdf"'
+    return response

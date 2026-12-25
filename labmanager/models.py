@@ -103,6 +103,12 @@ class Job(models.Model):
     )
     po_number = models.CharField(max_length=100)
     quantity = models.PositiveIntegerField(help_text="Total number of certificates for this job")
+    instruments = models.ManyToManyField(
+        "Instrument",
+        blank=True,
+        related_name="jobs",
+        help_text="Instruments required for this job",
+    )
     committed_date = models.DateField(null=True, blank=True)
     created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="jobs_created")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -801,3 +807,25 @@ class MasterData(models.Model):
 
     def __str__(self):
         return f"{self.document_number} - {self.document_description}"
+
+
+
+class ContractReview(models.Model):
+    """Contract Review (FRM/AAF/07) submitted when a job is created."""
+
+    class Status(models.TextChoices):
+        ACCEPTED = "accepted", "Accepted"
+        PARTIAL = "partial", "Partially accepted"
+        REJECTED = "rejected", "Rejected"
+
+    # Empty for rejected contracts, because no job is created for them.
+    job = models.OneToOneField(
+        Job, on_delete=models.CASCADE, related_name="contract_review",
+        null=True, blank=True,
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACCEPTED)
+    data = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Contract Review - {self.job.job_number if self.job else 'Rejected'}"

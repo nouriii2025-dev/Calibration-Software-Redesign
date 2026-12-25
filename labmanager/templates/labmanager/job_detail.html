@@ -126,7 +126,10 @@
             {% for doc in job.documents.all %}
             <tr>
                 <td>{{ doc.name }}</td>
-                <td><a class="btn secondary small" href="{{ doc.file.url }}">Download</a></td>
+                <td>
+                    <a class="btn secondary small" href="{% url 'document_download' doc.pk %}" target="_blank">View / Print</a>
+                    <a class="btn secondary small" href="{% url 'document_download' doc.pk %}?download=1">Download</a>
+                </td>
                 <td>{{ doc.uploaded_at }}</td>
             </tr>
             {% empty %}

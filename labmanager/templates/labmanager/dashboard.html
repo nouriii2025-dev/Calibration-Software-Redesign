@@ -94,11 +94,29 @@
                         <th>Certificates</th>
                         <th>Committed Date</th>
                         <th>Status</th>
+                        <th>Contract Status</th>
                         <th class="dash-col-action"></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for job in jobs %}
+                    {% if job.is_rejected %}
+                    <tr>
+                        <td data-label="Job Number">—</td>
+                        <td data-label="Customer">{{ job.info.customer_name }}</td>
+                        <td data-label="PO Number">{{ job.info.po_number }}</td>
+                        <td data-label="Certificates">{% if job.info.quantity %}{{ job.info.quantity }} requested{% else %}—{% endif %}</td>
+                        <td data-label="Committed Date">{{ job.info.committed_date|default:"—" }}</td>
+                        <td data-label="Status">Job not created</td>
+                        <td data-label="Contract Status"><span class="dash-badge dash-badge-unassigned">Rejected</span></td>
+                        
+                        <td data-label="" class="dash-col-action">
+                            <a class="dash-btn dash-btn-ghost dash-btn-small" href="{% url 'rejected_review_pdf' job.pk %}" target="_blank">
+                                Review PDF
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
                     <tr>
                         <td data-label="Job Number"><span class="dash-job-number">{{ job.job_number }}</span></td>
                         <td data-label="Customer">{{ job.customer_name }}</td>
@@ -112,6 +130,17 @@
                                 <span class="dash-badge dash-badge-partial">Partially assigned</span>
                             {% else %}
                                 <span class="dash-badge dash-badge-unassigned">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Contract Status">
+                            {% if job.contract_review.status == "accepted" %}
+                                <span class="dash-badge dash-badge-complete">Accepted</span>
+                            {% elif job.contract_review.status == "partial" %}
+                                <span class="dash-badge dash-badge-partial">Partially accepted</span>
+                            {% elif job.contract_review.status == "rejected" %}
+                                <span class="dash-badge dash-badge-unassigned">Rejected</span>
+                            {% else %}
+                                —
                             {% endif %}
                         </td>
               
@@ -136,9 +165,10 @@
 
                         </td>
                     </tr>
+                    {% endif %}
                     {% empty %}
                     <tr>
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="dash-empty">
                                 <p>No jobs match your filters.</p>
                                 {% if search_query or status_filter or date_from or date_to %}

@@ -1,0 +1,149 @@
+{% load static %}
+<style>
+#crDialog{width:min(1140px,96vw);max-height:94vh;padding:0;border:0;border-radius:8px;box-shadow:0 10px 40px rgba(15,16,22,.4)}
+#crDialog::backdrop{background:rgba(15,16,22,.6)}
+.cr-sheet{background:#fff;color:#17181c;padding:22px 26px;font:13px/1.35 "Segoe UI",system-ui,Arial,sans-serif}
+.cr-sheet *{box-sizing:border-box}
+.cr-head{display:grid;grid-template-columns:190px 1fr 215px;gap:18px;align-items:center;border-bottom:3px solid #17181c;padding-bottom:12px;position:relative}
+.cr-head::after{content:"";position:absolute;left:0;bottom:-3px;width:190px;height:3px;background:#d92323}
+.cr-logo{width:185px;max-width:100%}
+.cr-title{text-align:center}.cr-company{font-size:15px;font-weight:800;letter-spacing:.14em}
+.cr-title h1{margin:2px 0 0;font-size:30px;font-weight:800;letter-spacing:.06em}.cr-title h1 span{color:#d92323}
+.cr-meta{font-size:11.5px;border:1px solid #c9ccd3;border-radius:6px;overflow:hidden}
+.cr-meta div{display:flex;justify-content:space-between;gap:10px;padding:3.5px 9px}.cr-meta div:nth-child(odd){background:#f3f4f6}
+.cr-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:10px 14px;margin-top:14px}
+.cr-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cr-sheet label{margin:0;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#555a63}
+.cr-span7{grid-column:span 7}.cr-span5{grid-column:span 5}.cr-span4{grid-column:span 4}.cr-span3{grid-column:span 3}.cr-span2{grid-column:span 2}
+.cr-sheet input:not([type=radio]),.cr-sheet select{width:100%;height:34px;margin:0;padding:5px 9px;font:inherit;background:#fbfbfc;border:1px solid #c9ccd3;border-radius:7px}
+.cr-sheet input:focus,.cr-sheet select:focus{outline:none;border-color:#d92323;box-shadow:0 0 0 3px rgba(217,35,35,.14)}
+.cr-seg{display:flex;border:1px solid #c9ccd3;border-radius:7px;overflow:hidden;height:34px}
+.cr-sheet .cr-seg label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;text-transform:none;cursor:pointer}
+.cr-sheet .cr-seg input{width:15px;accent-color:#d92323}
+.cr-sheet .cr-seg label:has(input:checked){background:#17181c;color:#fff}
+.cr-section{margin-top:16px}.cr-section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.cr-section-head h2{margin:0;font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.cr-section-head h2::before{content:"";display:inline-block;width:9px;height:9px;background:#d92323;margin-right:8px}
+.cr-scroll{overflow-x:auto}
+.cr-table{width:100%;min-width:640px;border-collapse:collapse;border:1px solid #c9ccd3}
+.cr-sheet .cr-table th{background:#17181c;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:7px 10px}
+.cr-sheet .cr-table td{padding:3.5px 8px;border-top:1px solid #e3e5ea;vertical-align:middle}
+.cr-table tbody tr:nth-child(even) td{background:#f7f8f9}
+.cr-sheet .cr-table input,.cr-sheet .cr-table select{height:30px;border-color:transparent;background:transparent}
+.cr-sheet .cr-table input:hover,.cr-sheet .cr-table select:hover{border-color:#c9ccd3;background:#fff}
+.cr-item,.cr-status,.cr-num{font-weight:600}.cr-accepted{color:#177245}.cr-rejected{color:#d92323}.cr-num,.cr-qty input{text-align:center}
+.cr-remove{border:0;background:none;color:#9aa0aa;font-size:16px;cursor:pointer}.cr-remove:hover{color:#d92323}
+.cr-total td{font-weight:800}
+.cr-foot{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 14px;margin-top:16px;border-top:1px solid #e3e5ea;padding-top:13px}
+.cr-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+@media(max-width:760px){.cr-head,.cr-foot{grid-template-columns:1fr}.cr-head{text-align:center}.cr-logo{margin:auto}.cr-grid>.cr-field{grid-column:span 12}}
+.cr-actions{align-items:center;flex-wrap:wrap}
+.cr-sheet{position:relative}
+.cr-close{position:absolute;top:2px;right:8px;border:0;background:none;font-size:20px;color:#777d87;cursor:pointer}
+.cr-error{margin:0 auto 0 0;color:#d92323;font-weight:600}
+.cr-actions .btn{color:#fff;border:0}.cr-actions .cr-accept{background:#177245}.cr-actions .cr-partial{background:#a15c00}.cr-actions .cr-reject{background:#d92323}
+.cr-sheet .cr-table select.cr-status{min-width:108px}
+</style>
+<dialog id="crDialog" aria-label="Contract Review"><div class="cr-sheet">
+<button type="button" class="cr-close" id="crClose" aria-label="Close without deciding">×</button>
+<div class="cr-head"><img class="cr-logo" src="{% static 'img/accutech_company.png' %}" alt="Accutech">
+<div class="cr-title"><div class="cr-company">ACCUTECH AUTOMATION FZCO</div><h1>CONTRACT <span>REVIEW</span></h1></div><div class="cr-meta"><div><b>Form No.</b><span>FRM/AAF/07</span></div><div><b>Rev No.</b><span>02 · 01/04/2025</span></div><div><b>Amend No.</b><span>00</span></div><div><b>Page</b><span>1 of 1</span></div></div></div>
+<div class="cr-grid">
+<div class="cr-field cr-span7"><label>Customer Name</label><input type="text" name="cr_customer_name" ></div>
+<div class="cr-field cr-span3"><label>Scope of Work</label><select name="cr_scope_of_work"><option value="">Select any one</option><option>Calibration</option><option>Assembly + Calibration</option><option>Calibration + Hydrotest</option><option>Testing</option><option>Hydrotest</option><option>Verification</option><option>PMI</option><option>NDT</option></select></div>
+<div class="cr-field cr-span2"><label>Quantity</label><input type="number" name="cr_quantity" min="0"></div>
+<div class="cr-field cr-span3"><label>Customer</label><div class="cr-seg"><label><input type="radio" name="cr_customer_type" value="Internal" checked> Internal</label><label><input type="radio" name="cr_customer_type" value="External"> External</label></div></div>
+<div class="cr-field cr-span4"><label>Quote Ref (if any)</label><input type="text" name="cr_quote_ref" ></div>
+<div class="cr-field cr-span5"><label>Contract Matured Through PO</label><input type="text" name="cr_contract_through_po" list="crPo"></div>
+</div>
+<div class="cr-section"><div class="cr-section-head"><h2>Sections to be Reviewed in the Contract</h2></div><div class="cr-scroll"><table class="cr-table"><thead><tr><th style="width:38%">Section</th><th style="width:18%">As per Offer &amp; PO</th><th style="width:15%">Status (A/R)</th><th>Remarks (if any)</th></tr></thead><tbody id="crReviewBody"></tbody></table></div></div>
+<div class="cr-section"><div class="cr-section-head"><h2>Instruments</h2><button type="button" class="btn small" id="crAdd">+ Add Instrument</button></div><div class="cr-scroll"><table class="cr-table"><thead><tr><th>#</th><th>Instrument Name</th><th>Range</th><th>Make</th><th>Model</th><th>Quantity</th><th></th></tr></thead><tbody id="crInst"><tr><td class="cr-num">1</td><td><input type="text" name="cr_instrument_name" placeholder="Instrument name"></td><td><input type="text" name="cr_instrument_range" placeholder="e.g. 0 to 1000 bar"></td><td><input type="text" name="cr_instrument_make" placeholder="Make"></td><td><input type="text" name="cr_instrument_model" placeholder="Model"></td><td class="cr-qty"><input type="number" name="cr_instrument_quantity" min="0"></td><td><button type="button" class="cr-remove" aria-label="Remove row">×</button></td></tr></tbody><tfoot><tr class="cr-total"><td colspan="5" style="text-align:right">Total Quantity</td><td class="cr-num" id="crTotal">0</td><td></td></tr></tfoot></table></div></div>
+<div class="cr-foot"><div class="cr-field "><label>Review Closed By</label><input type="text" name="cr_review_closed_by" list="crPeople"></div>
+<div class="cr-field "><label>Review Closed On</label><input type="date" name="cr_review_closed_on" ></div>
+<div class="cr-field "><label>Job Logged By</label><input type="text" name="cr_job_logged_by" list="crPeople"></div>
+<div class="cr-field "><label>Job Handed Over By</label><input type="text" name="cr_job_handed_over_by" list="crPeople"></div>
+<div class="cr-field "><label>Job Handled On</label><input type="date" name="cr_job_handled_on" ></div>
+</div>
+<datalist id="crPeople"><option value="Aniruddha"><option value="Sandya"><option value="Fazil"><option value="Neeraj"><option value="Faiz"><option value="Sarandas"><option value="Shibili"></datalist><datalist id="crPo"><option value="Verbal Confirmation"><option value="Email Confirmation"></datalist>
+<div class="cr-actions"><p class="cr-error" id="crError" role="alert"></p>
+    <button type="submit" class="btn cr-accept" name="cr_decision" value="accept">Accept</button>
+    <button type="submit" class="btn cr-partial" name="cr_decision" value="partial">Partial Accept</button>
+    <button type="submit" class="btn cr-reject" name="cr_decision" value="reject">Reject</button></div>
+</div></dialog>
+{{ cr_data|json_script:"cr-data" }}
+{{ cr_prefill|json_script:"cr-prefill" }}
+<script>
+(function(){
+const $=id=>document.getElementById(id), form=$('job-form'), dlg=$('crDialog'), inst=$('crInst');
+const q=(n,r=form)=>r.querySelector(`[name="${n}"]`);
+const blank=inst.rows[0].cloneNode(true), saved=JSON.parse($('cr-data').textContent)||{};
+[['Technical Terms','YES'],['Product Specifications','YES'],['Product Parameters','YES'],['Quality Requirements','YES'],['Scope of Work','YES'],['Subcontracting Requirement','Not Required'],['Technical Resources','Available'],['Manpower Availability','Available'],['Payment Terms','YES'],['Delivery Terms','YES'],['Full or Partial Range Calibration? Accepted by Customer?','Full']].forEach(([name,def])=>{
+  const opts=['YES','NO','Available','Not Available','Required','Not Required','Full','Partial','N/A'].map(o=>`<option${o===def?' selected':''}>${o}</option>`).join('');
+  $('crReviewBody').insertAdjacentHTML('beforeend',`<tr><td class="cr-item">${name}<input type="hidden" name="cr_review_section" value="${name}"></td><td><select name="cr_review_offer">${opts}</select></td><td><select name="cr_review_status" class="cr-status cr-accepted"><option>Accepted</option><option>Rejected</option></select></td><td><input type="text" name="cr_review_remarks" placeholder="—"></td></tr>`);
+});
+const paint=s=>{s.classList.toggle('cr-accepted',s.value==='Accepted');s.classList.toggle('cr-rejected',s.value==='Rejected');};
+function refresh(sync){
+  let t=0;[...inst.rows].forEach((r,i)=>{r.cells[0].textContent=i+1;t+=parseInt(q('cr_instrument_quantity',r).value)||0;});
+  $('crTotal').textContent=t; if(sync)q('cr_quantity').value=t||'';
+}
+function addRow(){const r=blank.cloneNode(true);inst.appendChild(r);return r;}
+function setScope(v){const s=q('cr_scope_of_work');if(v&&![...s.options].some(o=>o.value===v))s.add(new Option(v,v));s.value=v;}
+function prefill(){
+  q('cr_customer_name').value=q('customer_name').value;
+  q('cr_quantity').value=q('quantity').value;
+  if(q('scope_of_work').value)setScope(q('scope_of_work').value);
+  if(!q('cr_contract_through_po').value||q('cr_contract_through_po').dataset.auto!=='no')q('cr_contract_through_po').value=q('po_number').value;
+  const makes=[...inst.rows].map(r=>q('cr_instrument_make',r).value);
+  const items=[...document.querySelectorAll('#line-items-body tr')].filter(r=>!r.querySelector('[name$="-DELETE"]:checked')).map(r=>{
+    const v=s=>(r.querySelector(`[name$="-${s}"]`)||{}).value||'';
+    const sel=r.querySelector('[name$="-instrument"]');
+    const range=[v('range_from'),v('range_to')].filter(Boolean).join(' to ');
+    return v('instrument')&&{name:sel.selectedOptions?sel.selectedOptions[0].text:sel.value,range:range&&`${range} ${v('unit')}`.trim(),model:v('model'),quantity:v('quantity')};
+  }).filter(Boolean);
+  if(items.length){inst.innerHTML='';items.forEach((it,i)=>{const r=addRow();for(const k in it)q('cr_instrument_'+k,r).value=it[k];q('cr_instrument_make',r).value=makes[i]||'';});}
+  refresh(false);
+}
+function restore(){
+  for(const [name,vals] of Object.entries(saved)){
+    if(name.startsWith('cr_instrument_'))while(inst.rows.length<vals.length)addRow();
+    if(name==='cr_customer_type'){form.querySelector(`[name=${name}][value="${vals[0]}"]`).checked=true;continue;}
+    if(name==='cr_scope_of_work'){setScope(vals[0]);continue;}
+    if(name.startsWith('cr_review_')&&!name.startsWith('cr_review_closed'))continue;
+    if(name==='cr_contract_through_po')q(name).dataset.auto='no';
+    form.querySelectorAll(`[name="${name}"]`).forEach((el,i)=>{el.value=vals[i]??'';if(el.classList.contains('cr-status'))paint(el);});
+  }
+  const names=saved.cr_review_section;
+  if(names)[...$('crReviewBody').rows].forEach(r=>{
+    const i=names.indexOf(q('cr_review_section',r).value), status=q('cr_review_status',r);
+    status.value=i<0?'Rejected':saved.cr_review_status[i]; paint(status);
+    if(i>=0){q('cr_review_offer',r).value=saved.cr_review_offer[i];q('cr_review_remarks',r).value=saved.cr_review_remarks[i];}
+  });
+  refresh(false);
+}
+let restored=Object.keys(saved).length>0; if(restored)restore();
+if(JSON.parse($('cr-prefill').textContent))restored=false;
+form.addEventListener('submit',e=>{
+    const decision=e.submitter&&e.submitter.name==='cr_decision'?e.submitter.value:'';
+    if(decision){
+    const rejected=[...dlg.querySelectorAll('.cr-status')].some(s=>s.value==='Rejected');
+    let error='';
+    if(decision==='accept'&&rejected)error='Some rows are marked Rejected. Use Partial Accept, or mark them Accepted.';
+    if(decision==='partial'&&!rejected)error='Nothing is marked Rejected. Use Accept instead.';
+    $('crError').textContent=error;
+    if(error)e.preventDefault(); else setTimeout(()=>dlg.querySelectorAll('.cr-actions button').forEach(b=>b.disabled=true));
+    return;
+  }
+  e.preventDefault();
+  if(dlg.open)return;
+  if(restored)restored=false; else prefill();
+  dlg.showModal();
+});
+$('crClose').onclick=()=>dlg.close();
+$('crAdd').onclick=()=>{if(inst.rows.length<10){addRow();refresh(false);}};
+inst.addEventListener('click',e=>{if(e.target.classList.contains('cr-remove')&&inst.rows.length>1){e.target.closest('tr').remove();refresh(true);}});
+inst.addEventListener('input',e=>{if(e.target.name==='cr_instrument_quantity')refresh(true);});
+dlg.addEventListener('input',e=>{if(e.target.name==='cr_contract_through_po')e.target.dataset.auto='no';});
+dlg.addEventListener('change',e=>{if(e.target.classList.contains('cr-status')){paint(e.target);$('crError').textContent='';}});
+refresh(false);
+})();
+</script>
