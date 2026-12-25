@@ -207,9 +207,9 @@
             <td>{{ line_item_formset.empty_form.quantity }}</td>
             <td class="muted">generated on save</td>
             <td>{{ line_item_formset.empty_form.assigned_to }}</td>
-            <td>{{ line_item_formset.empty_form.calibration_points }}</td>
-            <!-- <td>{{ line_item_formset.empty_form.calibration_validity }}</td> -->
-             <td>
+            <!-- <td>{{ line_item_formset.empty_form.calibration_points }}</td> -->
+            <td><input type="number" name="{{ line_item_formset.empty_form.calibration_points.html_name }}" id="{{ line_item_formset.empty_form.calibration_points.id_for_label }}" class="form-control" min="0" value="5"></td>
+            <td>
                 <div style="display:flex; gap:0.4rem; align-items:center; min-width:150px;">
                     {{ line_item_formset.empty_form.calibration_validity_value }}
                     {{ line_item_formset.empty_form.calibration_validity_unit }}

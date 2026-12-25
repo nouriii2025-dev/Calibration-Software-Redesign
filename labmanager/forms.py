@@ -141,9 +141,9 @@ class JobLineItemForm(forms.ModelForm):
             }),
 
             "calibration_validity_value": forms.NumberInput(attrs={
-                "placeholder": "1",
                 "min": "1",
                 "step": "1",
+                "value":"1"
             }),
 
             "calibration_validity_unit": forms.Select(),
