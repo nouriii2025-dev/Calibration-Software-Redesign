@@ -88,12 +88,19 @@ function refresh(sync){
 }
 function addRow(){const r=blank.cloneNode(true);inst.appendChild(r);return r;}
 function setScope(v){const s=q('cr_scope_of_work');if(v&&![...s.options].some(o=>o.value===v))s.add(new Option(v,v));s.value=v;}
-function prefill(){
-  q('cr_customer_name').value=q('customer_name').value;
-  q('cr_quantity').value=q('quantity').value;
-  if(q('scope_of_work').value)setScope(q('scope_of_work').value);
-  if(!q('cr_contract_through_po').value||q('cr_contract_through_po').dataset.auto!=='no')q('cr_contract_through_po').value=q('po_number').value;
-  const makes=[...inst.rows].map(r=>q('cr_instrument_make',r).value);
+// function prefill(){
+//   q('cr_customer_name').value=q('customer_name').value;
+//   q('cr_quantity').value=q('quantity').value;
+//   if(q('scope_of_work').value)setScope(q('scope_of_work').value);
+//   if(!q('cr_contract_through_po').value||q('cr_contract_through_po').dataset.auto!=='no')q('cr_contract_through_po').value=q('po_number').value;
+function prefill(only){
+  const want=n=>!only||only.has(n);
+  if(want('customer_name'))q('cr_customer_name').value=q('customer_name').value;
+  if(want('quantity'))q('cr_quantity').value=q('quantity').value;
+  if(want('scope_of_work')&&q('scope_of_work').value)setScope(q('scope_of_work').value);
+  if(want('po_number')&&q('cr_contract_through_po').dataset.auto!=='no')q('cr_contract_through_po').value=q('po_number').value;
+  if(!want('items')){refresh(false);return;}  
+const makes=[...inst.rows].map(r=>q('cr_instrument_make',r).value);
   const items=[...document.querySelectorAll('#line-items-body tr')].filter(r=>!r.querySelector('[name$="-DELETE"]:checked')).map(r=>{
     const v=s=>(r.querySelector(`[name$="-${s}"]`)||{}).value||'';
     const sel=r.querySelector('[name$="-instrument"]');
@@ -120,8 +127,15 @@ function restore(){
   });
   refresh(false);
 }
-let restored=Object.keys(saved).length>0; if(restored)restore();
-if(JSON.parse($('cr-prefill').textContent))restored=false;
+// let restored=Object.keys(saved).length>0; if(restored)restore();
+// if(JSON.parse($('cr-prefill').textContent))restored=false;
+let filled=Object.keys(saved).length>0; if(filled)restore();
+// Job-page fields changed since the page loaded; only these are copied into a filled review.
+const changed=new Set();
+const track=e=>{const t=e.target;if(dlg.contains(t))return;
+  if(t.closest('#line-items-body')||t.closest('#add-row'))changed.add('items');else if(t.name)changed.add(t.name);};
+['input','change'].forEach(n=>form.addEventListener(n,track));
+form.addEventListener('click',e=>{if(e.target.closest('#add-row,.remove-row'))changed.add('items');},true);
 form.addEventListener('submit',e=>{
     const decision=e.submitter&&e.submitter.name==='cr_decision'?e.submitter.value:'';
     if(decision){
@@ -135,7 +149,8 @@ form.addEventListener('submit',e=>{
   }
   e.preventDefault();
   if(dlg.open)return;
-  if(restored)restored=false; else prefill();
+//   if(restored)restored=false; else prefill();
+  prefill(filled?changed:null); filled=true; changed.clear();
   dlg.showModal();
 });
 $('crClose').onclick=()=>dlg.close();

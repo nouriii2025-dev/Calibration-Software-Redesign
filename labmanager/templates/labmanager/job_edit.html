@@ -8,26 +8,9 @@
 {% block content %}
 
 <style>
-.doc-list { list-style: none; margin: 0; padding: 0; }
-.doc-item { display: flex; align-items: center; gap: .85rem; padding: .7rem 0; border-bottom: 1px solid var(--border); }
-.doc-type { flex: 0 0 2.6rem; height: 3.1rem; display: flex; align-items: flex-end; justify-content: center; padding-bottom: .4rem;
-    border: 1px solid var(--border); border-radius: 4px 12px 4px 4px; background: var(--primary-soft); color: var(--primary-dark);
-    font-size: .68rem; font-weight: 700; text-transform: uppercase; }
-.doc-main { flex: 1; min-width: 0; }
-.doc-main input { width: 100%; max-width: 28rem; }
-.doc-main input[readonly] { border-color: transparent; padding-left: 0; font-weight: 600; }
-.doc-main b, .doc-main small { display: block; overflow-wrap: anywhere; }
-.doc-main small { color: var(--muted); margin-top: .2rem; }
-.doc-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
-.doc-item.removed .doc-main, .doc-item.removed .doc-type { opacity: .45; text-decoration: line-through; }
-.doc-empty { color: var(--muted); padding: .5rem 0; }
-.doc-drop { position: relative; display: block; margin-top: 1rem; padding: 1.3rem; text-align: center; cursor: pointer;
-    border: 2px dashed var(--border); border-radius: var(--radius); }
-.doc-drop:hover, .doc-drop.over, .doc-drop:focus-within { border-color: var(--primary); background: var(--primary-soft); }
-.doc-drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.doc-drop strong { display: block; color: var(--primary); }
-.doc-drop span { color: var(--muted); font-size: .85rem; }
-@media (max-width: 640px) { .doc-item { flex-wrap: wrap; } .doc-actions { width: 100%; } }
+.doc-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.doc-row > span, .doc-row input[type=text] { flex: 1; min-width: 12rem; }
+.doc-row.removed > span { opacity: .45; text-decoration: line-through; }
 </style>
 
 <div class="page-header">
@@ -412,7 +395,7 @@
     <!-- ========================================================= -->
     <!-- DOCUMENTS -->
     <!-- ========================================================= -->
-
+<!-- 
     <div class="card">
         <h2>Documents</h2>
         {{ doc_formset.management_form }}
@@ -456,6 +439,41 @@
             <span>Drop files here or click to choose. They upload when you save changes.</span>
         </label>
         <ul class="doc-list" id="doc-queue" aria-live="polite"></ul>
+    </div> -->
+    <div class="card">
+        <h2>Documents</h2>
+        {{ doc_formset.management_form }}
+        {{ doc_formset.non_form_errors }}
+
+        <div id="doc-rows">
+        {% for form in doc_formset %}
+            {% if form.instance.pk %}
+            <div class="doc-row">
+                {{ form.id }}
+                <input type="hidden" name="{{ form.name.html_name }}" value="{{ form.instance.name }}">
+                <span>{{ form.instance.name }}</span>
+                <a class="btn secondary small" href="{% url 'document_download' form.instance.pk %}" target="_blank">View</a>
+                <a class="btn secondary small" href="{% url 'document_download' form.instance.pk %}?download=1">Download</a>
+                {% if form.instance.name != "Contract Review" %}
+                    <button type="button" class="btn secondary small doc-remove">Remove</button>
+                    <input type="checkbox" name="{{ form.DELETE.html_name }}" hidden>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="doc-row">{{ form.name }} {{ form.file }} {{ form.name.errors }} {{ form.file.errors }}</div>
+            {% endif %}
+        {% endfor %}
+        </div>
+
+        <template id="doc-template">
+            <div class="doc-row">
+                <input type="text" name="documents-__prefix__-name" placeholder="Document name" maxlength="200" required aria-label="Document name">
+                <input type="file" name="documents-__prefix__-file" required aria-label="File">
+                <button type="button" class="btn secondary small doc-discard">Cancel</button>
+            </div>
+        </template>
+
+        <button type="button" class="btn secondary small" id="add-doc" style="margin-top:0.75rem;">+ Add document</button>
     </div>
 
     {% include "labmanager/contract_review.html" %}
@@ -588,8 +606,6 @@
 
 </table>
 
-
-
 <script>
 
 function makeAdder(
@@ -715,61 +731,83 @@ function makeAdder(
    LINE ITEMS
    ============================================================= */
 
-makeAdder(
-    'add-row',
-    'line-items-body',
-    'line-item-empty-row',
-    'line_items'
-);
+// makeAdder(
+//     'add-row',
+//     'line-items-body',
+//     'line-item-empty-row',
+//     'line_items'
+// );
 
+// /* Documents */
+// (function () {
+//     const input = document.getElementById('new-documents');
+//     const drop = document.getElementById('doc-drop');
+//     const queue = document.getElementById('doc-queue');
+//     let files = [];
+
+//     const extension = name => (name.includes('.') ? name.split('.').pop() : 'file').slice(0, 4);
+
+//     document.querySelectorAll('.doc-item').forEach(item => {
+//         const info = item.querySelector('small');
+//         const name = info.dataset.file.split('/').pop();
+//         info.querySelector('.doc-filename').textContent = name;
+//         item.querySelector('.doc-type').textContent = extension(name);
+//         const button = item.querySelector('.doc-remove');
+//         if (!button) return;
+//         button.addEventListener('click', () => {
+//             const box = item.querySelector('input[name$="-DELETE"]');
+//             box.checked = !box.checked;
+//             item.classList.toggle('removed', box.checked);
+//             button.textContent = box.checked ? 'Undo' : 'Remove';
+//         });
+//     });
+
+//     function sync() {
+//         const data = new DataTransfer();
+//         files.forEach(f => data.items.add(f));
+//         input.files = data.files;
+//         queue.textContent = '';
+//         files.forEach((file, i) => {
+//             const item = document.createElement('li');
+//             item.className = 'doc-item';
+//             item.innerHTML = '<span class="doc-type"></span><div class="doc-main"><b></b><small></small></div>'
+//                 + '<button type="button" class="btn secondary small">Remove</button>';
+//             item.querySelector('.doc-type').textContent = extension(file.name);
+//             item.querySelector('b').textContent = file.name;
+//             item.querySelector('small').textContent = 'Ready to upload · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
+//             item.querySelector('button').addEventListener('click', () => { files.splice(i, 1); sync(); });
+//             queue.appendChild(item);
+//         });
+//     }
+
+//     function add(list) { files = files.concat(Array.from(list)); sync(); }
+
+//     input.addEventListener('change', () => add(input.files));
+//     ['dragenter', 'dragover'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add('over'); }));
+//     ['dragleave', 'drop'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('over'); }));
+//     drop.addEventListener('drop', e => add(e.dataTransfer.files));
+// })();
 /* Documents */
 (function () {
-    const input = document.getElementById('new-documents');
-    const drop = document.getElementById('doc-drop');
-    const queue = document.getElementById('doc-queue');
-    let files = [];
+    const rows = document.getElementById('doc-rows');
+    const total = document.getElementById('id_documents-TOTAL_FORMS');
 
-    const extension = name => (name.includes('.') ? name.split('.').pop() : 'file').slice(0, 4);
-
-    document.querySelectorAll('.doc-item').forEach(item => {
-        const info = item.querySelector('small');
-        const name = info.dataset.file.split('/').pop();
-        info.querySelector('.doc-filename').textContent = name;
-        item.querySelector('.doc-type').textContent = extension(name);
-        const button = item.querySelector('.doc-remove');
-        if (!button) return;
-        button.addEventListener('click', () => {
-            const box = item.querySelector('input[name$="-DELETE"]');
-            box.checked = !box.checked;
-            item.classList.toggle('removed', box.checked);
-            button.textContent = box.checked ? 'Undo' : 'Remove';
-        });
+    document.getElementById('add-doc').addEventListener('click', () => {
+        const html = document.getElementById('doc-template').innerHTML.replace(/__prefix__/g, total.value);
+        rows.insertAdjacentHTML('beforeend', html);
+        total.value = Number(total.value) + 1;
     });
 
-    function sync() {
-        const data = new DataTransfer();
-        files.forEach(f => data.items.add(f));
-        input.files = data.files;
-        queue.textContent = '';
-        files.forEach((file, i) => {
-            const item = document.createElement('li');
-            item.className = 'doc-item';
-            item.innerHTML = '<span class="doc-type"></span><div class="doc-main"><b></b><small></small></div>'
-                + '<button type="button" class="btn secondary small">Remove</button>';
-            item.querySelector('.doc-type').textContent = extension(file.name);
-            item.querySelector('b').textContent = file.name;
-            item.querySelector('small').textContent = 'Ready to upload · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
-            item.querySelector('button').addEventListener('click', () => { files.splice(i, 1); sync(); });
-            queue.appendChild(item);
-        });
-    }
-
-    function add(list) { files = files.concat(Array.from(list)); sync(); }
-
-    input.addEventListener('change', () => add(input.files));
-    ['dragenter', 'dragover'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add('over'); }));
-    ['dragleave', 'drop'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('over'); }));
-    drop.addEventListener('drop', e => add(e.dataTransfer.files));
+    rows.addEventListener('click', e => {
+        if (e.target.classList.contains('doc-discard')) e.target.closest('.doc-row').remove();
+        if (e.target.classList.contains('doc-remove')) {
+            const row = e.target.closest('.doc-row');
+            const box = row.querySelector('[name$="-DELETE"]');
+            box.checked = !box.checked;
+            row.classList.toggle('removed', box.checked);
+            e.target.textContent = box.checked ? 'Undo' : 'Remove';
+        }
+    });
 })();
 
 </script>
