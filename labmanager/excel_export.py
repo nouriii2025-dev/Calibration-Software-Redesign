@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from django.conf import settings
@@ -40,8 +40,8 @@ EXCEL_HEADERS = [
 ]
 
 
-EXCEL_DIR = Path(settings.MEDIA_ROOT) / "exports"
-EXCEL_FILE = EXCEL_DIR / "calibration_register.xlsx"
+EXCEL_FILE = Path(os.environ.get("CALIBRATION_EXCEL_PATH", r"\\192.168.1.31\aa fzco-1\lablink\calibration_register.xlsx"))
+EXCEL_DIR = EXCEL_FILE.parent
 
 
 def get_excel_file():
