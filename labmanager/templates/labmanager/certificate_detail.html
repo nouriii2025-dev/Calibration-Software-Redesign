@@ -1579,7 +1579,7 @@ document.addEventListener("DOMContentLoaded", function () {
         btnSubmit.disabled = true;
 
         try {
-            const resp = await fetch("{% url 'scan_instrument' certificate.job_id %}", {
+            const resp = await fetch("{% url 'scan_certificate' certificate.pk %}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1592,21 +1592,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (!resp.ok) {
                 status.style.color = '#a63232';
-                let msg = data.error || 'Scan failed.';
-                if (data.scanned) {
-                    msg += '\n\nScanned data:\n'
-                         + 'Range: ' + (data.scanned.range || '—') + '\n'
-                         + 'Serial: ' + (data.scanned.serial || '—') + '\n'
-                         + 'Manufacturer: ' + (data.scanned.manufacturer || '—');
-                }
-                status.textContent = msg;
+                status.textContent = data.error || 'Scan failed.';
             } else {
+                const missing = [];
+                [['manufacturer', 'Manufacturer'], ['serial', 'Serial Number'], ['accuracy', 'Accuracy']].forEach(function (pair) {
+                    const field = document.querySelector('[name="device_' + pair[0] + '"]');
+                    if (!data[pair[0]] || !field) {
+                        missing.push(pair[1]);
+                        return;
+                    }
+                    field.value = data[pair[0]];
+                    field.dispatchEvent(new Event('input', { bubbles: true }));
+                    field.dispatchEvent(new Event('change', { bubbles: true }));
+                });
                 status.style.color = '#1f4e46';
-                status.textContent = data.message || data.warning || 'Success!';
-                // Reload so the page shows the updated data
-                setTimeout(function () {
-                    location.reload();
-                }, 1600);
+                status.textContent = 'Fields filled. Click Save Certificate to keep them.'
+                    + (missing.length ? '\nNot found: ' + missing.join(', ') : '');
             }
         } catch (err) {
             status.style.color = '#a63232';

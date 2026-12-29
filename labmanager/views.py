@@ -1951,6 +1951,43 @@ def scan_instrument(request, pk):
     })
 
 
+@login_required
+@require_POST
+def scan_certificate(request, pk):
+    """Read a QR page and return device details. No range check, no saving."""
+    certificate = get_object_or_404(Certificate.objects.select_related("line_item"), pk=pk)
+
+    if not _can_edit_certificate(request.user, certificate):
+        return JsonResponse({"error": "You do not have access to this certificate."}, status=403)
+    if _is_certificate_locked(request.user, certificate):
+        return JsonResponse({"error": "This certificate is locked."}, status=403)
+
+    try:
+        url = (json.loads(request.body or "{}").get("url") or "").strip()
+    except ValueError:
+        return JsonResponse({"error": "Invalid request."}, status=400)
+    if not url:
+        return JsonResponse({"error": "No QR code / URL received."}, status=400)
+
+    try:
+        item = extract(url)
+    except ExtractError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+
+    details = item.get("details", {})
+    lines = item.get("lines", [])
+    final_url = item.get("url", url)
+
+    found = {
+        "manufacturer": (pick_manufacturer(details, lines, final_url) or "")[:150],
+        "serial": (pick_serial(details, final_url, lines) or "")[:100],
+        "accuracy": (pick_accuracy(details, lines) or "")[:100],
+    }
+    if not any(found.values()):
+        return JsonResponse({"error": "No device details found on the manufacturer page."}, status=422)
+
+    return JsonResponse(found)
+
 
 @login_required
 def document_download(request, pk):

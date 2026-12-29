@@ -141,6 +141,16 @@ _SESSION.headers.update({"User-Agent": UA})
 NEEDS_JS = set()
 _BLOCKED = {"image", "media", "font", "stylesheet"}
 
+_JS_SERIAL = r"""() => { const t = document.body ? document.body.innerText : '';
+    return /serial\s*(number|no)/i.test(t) && !/loading product data/i.test(t); }"""
+_JS_ACCURACY = r"""() => /\b(accuracy|class)\b[\s:=\u00b1]*\d/i.test(document.body.innerText)"""
+
+
+def _log(label, error):
+    # Windows log files can't print Playwright's box characters
+    print(f"{label}: {error}".encode("ascii", "replace").decode(), flush=True)
+
+
 class _Renderer:
     """One headless Chromium that stays open."""
 
@@ -162,45 +172,39 @@ class _Renderer:
             from playwright.sync_api import sync_playwright
             pw = sync_playwright().start()
             browser = pw.chromium.launch(args=["--disable-gpu", "--disable-dev-shm-usage"])
+            # One context for all scans, so the site's scripts stay cached
+            ctx = browser.new_context(user_agent=UA)
+            ctx.route("**/*", lambda r: r.abort() if r.request.resource_type in _BLOCKED else r.continue_())
             self.available = True
         except Exception as e:
-            print("Playwright start failed:", e)
-            self.ready.set()
+            _log("Playwright start failed", e)
             return
-        self.ready.set()
+        finally:
+            self.ready.set()
         while True:
             url, box = self.q.get()
             try:
-                box["result"] = self._render(browser, url)
+                box["result"] = self._render(ctx, url)
             except Exception as e:
-                print("Render error:", e)
+                _log("Render error", e)
                 box["error"] = e
             finally:
                 box["done"].set()
 
     @staticmethod
-    def _render(browser, url):
-        ctx = browser.new_context(user_agent=UA)
+    def _render(ctx, url):
+        page = ctx.new_page()
         try:
-            page = ctx.new_page()
-            # Block heavy resources
-            page.route("**/*", lambda r: r.abort() if r.request.resource_type in _BLOCKED else r.continue_())
-
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
-
-            # Wait until real content appears (max ~18 seconds)
-            for _ in range(12):
-                text = page.inner_text("body")
-                if "Serial number" in text and "Loading product data" not in text:
+            # Return as soon as the data is on screen (checked every 200 ms)
+            for script, limit in ((_JS_SERIAL, 15000), (_JS_ACCURACY, 4000)):
+                try:
+                    page.wait_for_function(script, polling=200, timeout=limit)
+                except Exception:
                     break
-                page.wait_for_timeout(1500)
-            else:
-                # Last chance
-                page.wait_for_timeout(2000)
-
             return page.content(), page.url
         finally:
-            ctx.close()
+            page.close()
 
     def render(self, url):
         self.start()
@@ -250,7 +254,22 @@ def _parse(html):
     return _clean(title), out, lines
 
 
+_CACHE = {}
+_CACHE_TTL = 600
+
+
 def extract(url: str) -> dict:
+    key = (url or "").strip()
+    hit = _CACHE.get(key)
+    if hit and time.time() - hit[0] < _CACHE_TTL:
+        return hit[1]
+    item = _extract(url)
+    if pick_serial(item["details"], item["url"], item["lines"]) and pick_accuracy(item["details"], item["lines"]):
+        _CACHE[key] = (time.time(), item)
+    return item
+
+
+def _extract(url: str) -> dict:
     url = check_url(url)
     host = urlparse(url).hostname
     title = final = ""
@@ -275,12 +294,14 @@ def extract(url: str) -> dict:
         title, details, lines = _parse(r.text)
 
         # If data looks incomplete, try headless browser
-        if not (pick_serial(details, final, lines) and pick_range(details, lines)):
+        if not (pick_serial(details, final, lines) and pick_range(details, lines)
+            and pick_accuracy(details, lines)):
             res = _renderer.render(r.url)
             if res:
                 title2, details2, lines2 = _parse(res[0])
                 check_url(res[1])
-                if len(details2) + len(lines2) > len(details) + len(lines):
+                if (len(details2) + len(lines2) > len(details) + len(lines)
+                    or (pick_accuracy(details2, lines2) and not pick_accuracy(details, lines))):
                     title, details, lines, rendered = title2 or title, details2, lines2, True
                     if pick_serial(details2, res[1], lines2) and pick_range(details2, lines2):
                         NEEDS_JS.add(host)
@@ -384,18 +405,39 @@ def pick_range(details: dict, lines=()) -> str:
     return f"{lo} to {hi} {unit}"
 
 
+_ACC_LABEL = r"\b(?:accuracy(?:\s*class)?|class)\b"
+_ACC_NUM = r"(?:\u00b1\s*)?(\d+(?:[.,]\d+)?)(?![\d.,])"
+_ACC_INLINE = re.compile(_ACC_LABEL + r"\s*[:=]?\s*" + _ACC_NUM, re.I)
+_ACC_ONLY_LABEL = re.compile(r"^\W*(?:accuracy(?:\s*class)?|class)\s*[:=]?$", re.I)
+_ACC_VALUE = re.compile(r"^(?:class\s*)?" + _ACC_NUM, re.I)
+_NOT_ACCURACY = re.compile(r"(protection|safety|leakage|flange|pressure|insulation|temperature)\s*class", re.I)
+
+
+def _valid_acc(m):
+    if not m:
+        return ""
+    val = m.group(1).replace(",", ".")
+    return val if 0 < float(val) <= 6 else ""
+
+
 def pick_accuracy(details: dict, lines=()) -> str:
-    keys = [k for k in details if re.search(r"accuracy|class|precision|acc\.?", k, re.I)]
-    for k in keys:
-        val = str(details[k])
-        m = re.search(r"([-+]?\d+(?:[.,]\d+)?)", val)
-        if m:
-            return m.group(1).replace(",", ".")
+    """Return only the number, e.g. 'Class 0.1' -> '0.1'."""
+    # 1. A field labelled accuracy / class
+    for key, val in details.items():
+        name = key.split("\u203a")[-1].strip()
+        if _NOT_ACCURACY.search(name) or not re.search(r"\b(accuracy|class)\b", name, re.I):
+            continue
+        found = _valid_acc(_ACC_VALUE.search(str(val).strip()))
+        if found:
+            return found
 
-    for line in lines:
-        if re.search(r"class\s*[:\s]*\d", line, re.I) or re.search(r"accuracy", line, re.I):
-            m = re.search(r"([-+]?\d+(?:[.,]\d+)?)", line)
-            if m:
-                return m.group(1).replace(",", ".")
-
+    # 2. Text such as "class 1.0" in the product features
+    lines = list(lines)
+    for i, text in enumerate(lines + [str(v) for v in details.values()]):
+        text = _NOT_ACCURACY.sub("", text)
+        found = _valid_acc(_ACC_INLINE.search(text))
+        if not found and _ACC_ONLY_LABEL.match(text) and i + 1 < len(lines):
+            found = _valid_acc(_ACC_VALUE.search(lines[i + 1]))
+        if found:
+            return found
     return ""
