@@ -90,5 +90,10 @@
             if (n && n.open && !n.contains(e.target)) { n.open = false; }
         });
     </script>
+
+{% if request.session.open_register %}
+<script>window.location.href = "{% url 'download_register' %}";</script>
+{% endif %}
+
 </body>
 </html>

@@ -22,6 +22,7 @@ urlpatterns = [
     path("certificate/<int:pk>/save-uncertainty/",views.save_uncertainty,name="save_uncertainty",),
     path("jobs/<int:pk>/edit/",views.job_edit,name="job_edit",),
     path("certificate/<int:pk>/export-excel/",views.export_certificate_excel,name="export_certificate_excel",),
+    path("register/download/", views.download_register, name="download_register"),
     path("notifications/", views.notification_list, name="notification_list"),
     path("notifications/<int:pk>/open/", views.notification_open, name="notification_open"),
     path("notifications/mark-all-read/", views.notifications_mark_all_read, name="notifications_mark_all_read"),

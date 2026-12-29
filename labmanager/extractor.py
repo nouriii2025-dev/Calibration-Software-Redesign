@@ -1,6 +1,7 @@
 """Fetch a manufacturer page from a QR code URL and extract instrument details."""
 import ipaddress
 import json
+import os
 import re
 import queue
 import socket
@@ -10,6 +11,10 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+
+# Find Chromium even when the server is not started from start_calibration.bat
+if os.path.isdir(r"C:\Projects\ms-playwright"):
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", r"C:\Projects\ms-playwright")
 
 UA = "Mozilla/5.0 (compatible; Calibration-Scanner/1.0)"
 NOISE_KEYS = re.compile(r"build.?id|runtime|asset.?prefix|css|script|nonce|csrf|token|favicon", re.I)
@@ -163,7 +168,9 @@ class _Renderer:
 
     def start(self):
         with self._lock:
-            if self._thread is None:
+            # Try again if an earlier browser start failed
+            if self._thread is None or not self._thread.is_alive():
+                self.ready.clear()
                 self._thread = threading.Thread(target=self._loop, daemon=True, name="chromium")
                 self._thread.start()
 
@@ -197,7 +204,7 @@ class _Renderer:
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
             # Return as soon as the data is on screen (checked every 200 ms)
-            for script, limit in ((_JS_SERIAL, 15000), (_JS_ACCURACY, 4000)):
+            for script, limit in ((_JS_SERIAL, 15000), (_JS_ACCURACY, 12000)):
                 try:
                     page.wait_for_function(script, polling=200, timeout=limit)
                 except Exception:
@@ -305,6 +312,10 @@ def _extract(url: str) -> dict:
                     title, details, lines, rendered = title2 or title, details2, lines2, True
                     if pick_serial(details2, res[1], lines2) and pick_range(details2, lines2):
                         NEEDS_JS.add(host)
+
+    if not pick_accuracy(details, lines):
+        _log("Accuracy missing", f"url={final} rendered={rendered} "
+             f"browser={_renderer.available} lines={len(lines)}")
 
     if not details and not lines:
         raise ExtractError(

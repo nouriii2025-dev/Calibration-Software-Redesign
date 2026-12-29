@@ -12,7 +12,7 @@ from .models import *
 from .reference_standards import REFERENCE_STANDARDS
 from datetime import timedelta
 import calendar
-from .excel_export import export_certificate_to_excel
+from .excel_export import export_certificate_to_excel, get_excel_file
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.http import FileResponse, Http404
@@ -1759,7 +1759,12 @@ def export_certificate_excel(request, pk):
     # ADD / UPDATE CERTIFICATE IN THE MASTER EXCEL FILE
     # ---------------------------------------------------------
 
-    export_certificate_to_excel(certificate)
+    try:
+        export_certificate_to_excel(certificate)
+    except Exception:
+        logger.exception("Excel export failed for certificate %s", certificate.number)
+        messages.error(request, "Could not write to the Excel register. Close it if it is open and try again.")
+        return redirect("job_detail", pk=certificate.job_id)
 
     # ---------------------------------------------------------
     # DO NOT DOWNLOAD THE FILE
@@ -2007,3 +2012,16 @@ def rejected_review_pdf(request, pk):
     response = HttpResponse(build_pdf(review), content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="Contract_Review_rejected_{pk}.pdf"'
     return response
+
+
+
+@login_required
+def download_register(request):
+    """Send the technician a copy of the register after Send for Approval."""
+    request.session.pop("open_register", None)
+    try:
+        excel_file = get_excel_file()
+        return FileResponse(open(excel_file, "rb"), as_attachment=True, filename=excel_file.name)
+    except OSError:
+        logger.exception("Could not read the Excel register")
+        raise Http404("The Excel register could not be read.")
