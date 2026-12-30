@@ -97,13 +97,13 @@
                     <th>Range</th>
                     <th>Unit</th>
                     <th>Quantity</th>
+                    <th>Pressure Media</th>
                     <th>Certificates</th>
                     <th>Job Assigned To</th>
                     <th>Calibration Points</th>
                     <th>Calibration Validity</th>
                     <th>Reference Procedure</th>
                     <th>Calibration Traceability</th>
-                    <th>Pressure Media</th>
                     <th></th>
                 </tr>
             </thead>
@@ -126,6 +126,10 @@
                     <td>
                         {{ form.quantity }}
                         {% for error in form.quantity.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+                    </td>
+                    <td style="min-width:130px;">
+                        {{ form.pressure_media }}
+                        {% for error in form.pressure_media.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
                     </td>
                     <td class="muted" >generated on save</td>
                     <td style="min-width:140px;">
@@ -152,10 +156,6 @@
                     <td style="min-width:240px;">
                         {{ form.calibration_traceability }}
                         {% for error in form.calibration_traceability.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
-                    </td>
-                    <td style="min-width:130px;">
-                        {{ form.pressure_media }}
-                        {% for error in form.pressure_media.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
                     </td>
                     <td><button type="button" class="remove-row">✕</button></td>
                 </tr>
@@ -205,9 +205,9 @@
             </td>
             <td>{{ line_item_formset.empty_form.unit }}</td>
             <td>{{ line_item_formset.empty_form.quantity }}</td>
+            <td style="min-width:130px;">{{ line_item_formset.empty_form.pressure_media }}</td>
             <td class="muted">generated on save</td>
             <td>{{ line_item_formset.empty_form.assigned_to }}</td>
-            <!-- <td>{{ line_item_formset.empty_form.calibration_points }}</td> -->
             <td><input type="number" name="{{ line_item_formset.empty_form.calibration_points.html_name }}" id="{{ line_item_formset.empty_form.calibration_points.id_for_label }}" class="form-control" min="0" value="5"></td>
             <td>
                 <div style="display:flex; gap:0.4rem; align-items:center; min-width:150px;">
@@ -217,7 +217,6 @@
             </td>
             <td>{{ line_item_formset.empty_form.reference_procedure }}</td>
             <td style="min-width:240px;">{{ line_item_formset.empty_form.calibration_traceability }}</td>
-            <td style="min-width:130px;">{{ line_item_formset.empty_form.pressure_media }}</td>
             <td><button type="button" class="remove-row">✕</button></td>
         </tr>
     </tbody>

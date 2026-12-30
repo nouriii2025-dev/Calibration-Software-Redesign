@@ -182,13 +182,13 @@
                         <th>Range</th>
                         <th>Unit</th>
                         <th>Quantity</th>
+                        <th>Pressure Media</th>
                         <th>Certificates</th>
                         <th>Job Assigned To</th>
                         <th>Calibration Points</th>
                         <th>Calibration Validity</th>
                         <th>Reference Procedure</th>
                         <th>Calibration Traceability</th>
-                        <th>Pressure Media</th>
                         <th></th>
                     </tr>
 
@@ -253,6 +253,13 @@
 
                             {% endfor %}
 
+                        </td>
+
+                        <td style="min-width:130px;">
+                            {{ form.pressure_media }}
+                            {% for error in form.pressure_media.errors %}
+                                <p class="form-error">{{ error }}</p>
+                            {% endfor %}
                         </td>
 
 
@@ -335,12 +342,6 @@
                                 <p class="form-error">{{ error }}</p>
                             {% endfor %}
                         </td>
-                        <td style="min-width:130px;">
-                            {{ form.pressure_media }}
-                            {% for error in form.pressure_media.errors %}
-                                <p class="form-error">{{ error }}</p>
-                            {% endfor %}
-                        </td>
 
                        <td class="remove-cell">
 
@@ -395,51 +396,7 @@
     <!-- ========================================================= -->
     <!-- DOCUMENTS -->
     <!-- ========================================================= -->
-<!-- 
-    <div class="card">
-        <h2>Documents</h2>
-        {{ doc_formset.management_form }}
 
-        <ul class="doc-list">
-        {% for form in doc_formset %}
-            {% with doc=form.instance %}
-            <li class="doc-item">
-                {{ form.id }}
-                <span class="doc-type" aria-hidden="true"></span>
-                <div class="doc-main">
-                    {% if doc.name == "Contract Review" %}
-                        <input type="text" name="{{ form.name.html_name }}" value="{{ doc.name }}" readonly aria-label="Document name">
-                    {% else %}
-                        {{ form.name }}
-                    {% endif %}
-                    <small data-file="{{ doc.file.name }}">
-                        <span class="doc-filename"></span> · added {{ doc.uploaded_at|date:"d M Y" }}
-                        {% if doc.name == "Contract Review" %}· updated on every save{% endif %}
-                    </small>
-                    {{ form.name.errors }}{{ form.file.errors }}
-                </div>
-                <div class="doc-actions">
-                    <a class="btn secondary small" href="{% url 'document_download' doc.pk %}" target="_blank">View</a>
-                    <a class="btn secondary small" href="{% url 'document_download' doc.pk %}?download=1">Download</a>
-                    {% if doc.name != "Contract Review" %}
-                        <button type="button" class="btn secondary small doc-remove">Remove</button>
-                        <span hidden>{{ form.DELETE }}</span>
-                    {% endif %}
-                </div>
-            </li>
-            {% endwith %}
-        {% empty %}
-            <li class="doc-empty">No documents on this job yet.</li>
-        {% endfor %}
-        </ul>
-
-        <label class="doc-drop" id="doc-drop">
-            <input type="file" name="new_documents" id="new-documents" multiple>
-            <strong>Add documents</strong>
-            <span>Drop files here or click to choose. They upload when you save changes.</span>
-        </label>
-        <ul class="doc-list" id="doc-queue" aria-live="polite"></ul>
-    </div> -->
     <div class="card">
         <h2>Documents</h2>
         {{ doc_formset.management_form }}
@@ -548,6 +505,10 @@
                 {{ line_item_formset.empty_form.quantity }}
             </td>
 
+            <td style="min-width:130px;">
+                {{ line_item_formset.empty_form.pressure_media }}
+            </td>
+
             <td class="muted">
                 generated on save
             </td>
@@ -583,9 +544,6 @@
 
             <td style="min-width:240px;">
                 {{ line_item_formset.empty_form.calibration_traceability }}
-            </td>
-            <td style="min-width:130px;">
-                {{ line_item_formset.empty_form.pressure_media }}
             </td>
 
             <td>
@@ -727,66 +685,6 @@ function makeAdder(
 }
 
 
-/* =============================================================
-   LINE ITEMS
-   ============================================================= */
-
-// makeAdder(
-//     'add-row',
-//     'line-items-body',
-//     'line-item-empty-row',
-//     'line_items'
-// );
-
-// /* Documents */
-// (function () {
-//     const input = document.getElementById('new-documents');
-//     const drop = document.getElementById('doc-drop');
-//     const queue = document.getElementById('doc-queue');
-//     let files = [];
-
-//     const extension = name => (name.includes('.') ? name.split('.').pop() : 'file').slice(0, 4);
-
-//     document.querySelectorAll('.doc-item').forEach(item => {
-//         const info = item.querySelector('small');
-//         const name = info.dataset.file.split('/').pop();
-//         info.querySelector('.doc-filename').textContent = name;
-//         item.querySelector('.doc-type').textContent = extension(name);
-//         const button = item.querySelector('.doc-remove');
-//         if (!button) return;
-//         button.addEventListener('click', () => {
-//             const box = item.querySelector('input[name$="-DELETE"]');
-//             box.checked = !box.checked;
-//             item.classList.toggle('removed', box.checked);
-//             button.textContent = box.checked ? 'Undo' : 'Remove';
-//         });
-//     });
-
-//     function sync() {
-//         const data = new DataTransfer();
-//         files.forEach(f => data.items.add(f));
-//         input.files = data.files;
-//         queue.textContent = '';
-//         files.forEach((file, i) => {
-//             const item = document.createElement('li');
-//             item.className = 'doc-item';
-//             item.innerHTML = '<span class="doc-type"></span><div class="doc-main"><b></b><small></small></div>'
-//                 + '<button type="button" class="btn secondary small">Remove</button>';
-//             item.querySelector('.doc-type').textContent = extension(file.name);
-//             item.querySelector('b').textContent = file.name;
-//             item.querySelector('small').textContent = 'Ready to upload · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
-//             item.querySelector('button').addEventListener('click', () => { files.splice(i, 1); sync(); });
-//             queue.appendChild(item);
-//         });
-//     }
-
-//     function add(list) { files = files.concat(Array.from(list)); sync(); }
-
-//     input.addEventListener('change', () => add(input.files));
-//     ['dragenter', 'dragover'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add('over'); }));
-//     ['dragleave', 'drop'].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('over'); }));
-//     drop.addEventListener('drop', e => add(e.dataTransfer.files));
-// })();
 /* Documents */
 (function () {
     const rows = document.getElementById('doc-rows');
