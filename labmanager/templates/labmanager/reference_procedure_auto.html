@@ -1,0 +1,18 @@
+<script>
+// Select the Reference Procedure when the instrument of a row changes
+(function () {
+    const map = {
+        "Pressure Gauge": "LCP/AAF/001",
+        "Pressure Transmitter": "LCP/AAF/021",
+        "Temperature Gauge": "LCP/AAF/003"
+    };
+    document.addEventListener("change", function (e) {
+        if (!e.target.matches('select[name$="-instrument"]')) return;
+        const row = e.target.closest("tr");
+        const procedure = row && row.querySelector('select[name$="-reference_procedure"]');
+        if (!procedure) return;
+        const name = e.target.options[e.target.selectedIndex].text.trim();
+        procedure.value = map[name] || "LCP/AAF/001";
+    });
+})();
+</script>

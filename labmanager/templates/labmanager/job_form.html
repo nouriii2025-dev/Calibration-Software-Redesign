@@ -251,27 +251,42 @@ function makeAdder(addBtnId, bodyId, emptyRowId, prefix) {
     const addBtn = document.getElementById(addBtnId);
     const body = document.getElementById(bodyId);
     const totalForms = document.querySelector(`#id_${prefix}-TOTAL_FORMS`);
+    const pattern = new RegExp(`${prefix}-(\\d+|__prefix__)-`);
+
+    // Keep row numbers as 0, 1, 2... so Django never expects a deleted row.
+    function renumber() {
+        const rows = body.querySelectorAll(':scope > tr');
+        rows.forEach(function (row, i) {
+            row.querySelectorAll('[name], [id], [for]').forEach(function (el) {
+                ['name', 'id', 'for'].forEach(function (attr) {
+                    const value = el.getAttribute(attr);
+                    if (value) el.setAttribute(attr, value.replace(pattern, `${prefix}-${i}-`));
+                });
+            });
+        });
+        totalForms.value = rows.length;
+    }
+
+    function bindRemove(row) {
+        row.querySelector('.remove-row').addEventListener('click', function () {
+            row.remove();
+            renumber();
+        });
+    }
 
     addBtn.addEventListener('click', function () {
-        const idx = parseInt(totalForms.value, 10);
-        const emptyRow = document.getElementById(emptyRowId).querySelector('tr').cloneNode(true);
-        emptyRow.innerHTML = emptyRow.innerHTML.replace(/__prefix__/g, idx);
-        body.appendChild(emptyRow);
-        totalForms.value = idx + 1;
-
-        emptyRow.querySelector('.remove-row').addEventListener('click', function () {
-            emptyRow.remove();
-        });
+        const row = document.getElementById(emptyRowId).querySelector('tr').cloneNode(true);
+        body.appendChild(row);
+        renumber();
+        bindRemove(row);
     });
 
-    body.querySelectorAll('.remove-row').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            btn.closest('tr').remove();
-        });
-    });
+    body.querySelectorAll(':scope > tr').forEach(bindRemove);
 }
-
 makeAdder('add-row', 'line-items-body', 'line-item-empty-row', 'line_items');
 makeAdder('add-doc', 'documents-body', 'document-empty-row', 'documents');
 </script>
+
+{% include "labmanager/reference_procedure_auto.html" %}
+
 {% endblock %}

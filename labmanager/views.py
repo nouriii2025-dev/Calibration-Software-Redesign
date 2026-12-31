@@ -13,6 +13,7 @@ from .reference_standards import REFERENCE_STANDARDS
 from datetime import timedelta
 import calendar
 from .excel_export import export_certificate_to_excel, get_excel_file
+from .calculation_export import build_calculation_workbook, calculation_filename
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.http import FileResponse, Http404
@@ -1706,6 +1707,27 @@ def save_uncertainty(request, pk):
         pk=certificate.pk
     )
 
+
+@login_required
+def export_calculations_excel(request, pk):
+    """Download one certificate's calculations as an Excel file."""
+    certificate = get_object_or_404(
+        Certificate.objects.select_related("job", "line_item"),
+        pk=pk,
+    )
+
+    if not _can_edit_certificate(request.user, certificate):
+        messages.error(request, "You do not have access to this certificate.")
+        return redirect("dashboard")
+
+    response = HttpResponse(
+        build_calculation_workbook(certificate),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="{calculation_filename(certificate)}"'
+    )
+    return response
 
 @login_required
 def export_certificate_excel(request, pk):

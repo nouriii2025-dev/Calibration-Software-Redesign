@@ -156,25 +156,34 @@
         </div>
     </div>
 
+
+    <style>
+        /* Fixed unit shown inside the right side of an input */
+        .unit-field { position: relative; display: block; }
+        .unit-field input { width: 100%; box-sizing: border-box; padding-right: 3rem; }
+        .unit-field .unit { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); pointer-events: none; user-select: none; color: var(--muted); font-size: 0.85rem; }
+        .temp-range .unit-field { flex: 1 1 0; min-width: 0; }
+    </style>
+
     <div class="card">
         <h2>Calibration Conditions</h2>
         <div class="row">
             <div>
                 <label>Lab Temperature</label>
                 <div class="temp-range">
-                    {{ cert_form.lab_temperature_start }}
+                    <span class="unit-field">{{ cert_form.lab_temperature_start }}<span class="unit">°C</span></span>
                     <span>to</span>
-                    {{ cert_form.lab_temperature_end }}
+                    <span class="unit-field">{{ cert_form.lab_temperature_end }}<span class="unit">°C</span></span>
                 </div>
                 <p class="form-error" id="lab-temp-error" {% if not cert_form.lab_temperature_start.errors and not cert_form.lab_temperature_end.errors %}hidden{% endif %}>{% for e in cert_form.lab_temperature_start.errors %}{{ e }}{% empty %}{% for e in cert_form.lab_temperature_end.errors %}{{ e }}{% endfor %}{% endfor %}</p>
             </div>
             <div>
                 <label>Lab Humidity</label>
-                {{ cert_form.lab_humidity }}
+                <span class="unit-field">{{ cert_form.lab_humidity }}<span class="unit">%rH</span></span>
             </div>
             <div>
                 <label>Ambient Pressure</label>
-                {{ cert_form.ambient_pressure }}
+                <span class="unit-field">{{ cert_form.ambient_pressure }}<span class="unit">hPa</span></span>
             </div>
         </div>
         <div class="row">
@@ -184,7 +193,7 @@
             </div>
             <div>
                 <label>Temperature Variation</label>
-                {{ cert_form.temperature_variation }}
+                <span class="unit-field">{{ cert_form.temperature_variation }}<span class="unit">°C</span></span>
                 <small class="muted">Calculated automatically from Lab Temperature Start and End.</small>
             </div>
         </div>
@@ -221,7 +230,10 @@
 
 
     <div class="card">
-    <h2>Calibration Results</h2>
+    <h2 style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        Calibration Results
+        <a href="{% url 'export_calculations_excel' certificate.pk %}" class="btn secondary small" id="export-calculations">Export to Excel</a>
+    </h2>
 
     {{ result_formset.management_form }}
 
@@ -1512,6 +1524,31 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     validate();
+})();
+</script>
+
+<script>
+// The export reads saved data, so warn if there are unsaved edits.
+(function () {
+    const link = document.getElementById("export-calculations");
+    const body = document.getElementById("results-body");
+    const form = body ? body.closest("form") : null;
+    if (!link || !form) return;
+
+    let changed = false;
+    const mark = function () { changed = true; };
+    form.addEventListener("input", mark);
+    form.addEventListener("change", mark);
+    body.addEventListener("click", function (e) {
+        if (e.target.closest(".remove-row")) mark();
+    });
+
+    link.addEventListener("click", function (e) {
+        if (changed && !link.classList.contains("is-blocked") &&
+            !confirm("You have unsaved changes. The Excel file will contain only the last saved values. Export anyway?")) {
+            e.preventDefault();
+        }
+    });
 })();
 </script>
 

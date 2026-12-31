@@ -176,6 +176,25 @@ class JobLineItemForm(forms.ModelForm):
             User.objects.filter(role=User.Role.TECHNICIAN)
         )
 
+        # Reference Procedure options come from Master Data > Document No.
+        numbers = {
+            n.strip()
+            for n in MasterData.objects.values_list("document_number", flat=True)
+        }
+        numbers.add(DEFAULT_REFERENCE_PROCEDURE)
+        numbers.update(INSTRUMENT_REFERENCE_PROCEDURES.values())
+        # Keep an older saved value selectable
+        numbers.add(self.instance.reference_procedure)
+        numbers.discard("")
+
+        self.fields["reference_procedure"] = forms.ChoiceField(
+            label="Reference Procedure",
+            choices=[("", "Select")] + [(n, n) for n in sorted(numbers)],
+            required=False,
+        )
+        if not self.instance.pk:
+            self.initial["reference_procedure"] = DEFAULT_REFERENCE_PROCEDURE
+
         self.fields["pressure_media"].required = True
         self.fields["pressure_media"].choices = (
             [("", "Select")] + list(PRESSURE_MEDIA_CHOICES)

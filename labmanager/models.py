@@ -577,13 +577,14 @@ class CalibrationResult(models.Model):
     def __str__(self):
         return f"{self.certificate.number} - {self.applied_value} bar"
 
-REFERENCE_PROCEDURE_CHOICES = [
-    ("LCP/AAF/001", "LCP/AAF/001"),
-    ("LCP/AAF/002", "LCP/AAF/002"),
-    ("LCP/AAF/003", "LCP/AAF/003"),
-    ("LCP/AAF/004", "LCP/AAF/004"),
-    ("LCP/AAF/005", "LCP/AAF/005"),
-]
+DEFAULT_REFERENCE_PROCEDURE = "LCP/AAF/001"
+
+# Procedure selected automatically for these instrument types
+INSTRUMENT_REFERENCE_PROCEDURES = {
+    "Pressure Gauge": "LCP/AAF/001",
+    "Pressure Transmitter": "LCP/AAF/021",
+    "Temperature Gauge": "LCP/AAF/003",
+}
 
 CALIBRATION_TRACEABILITY_CHOICES = [
     ("Accredited as per ISO/IEC 17025:2017", "Accredited as per ISO/IEC 17025:2017"),
@@ -637,7 +638,7 @@ class JobLineItem(models.Model):
         default="years",
         blank=True,
     )
-    reference_procedure = models.CharField(max_length=150, blank=True, choices=REFERENCE_PROCEDURE_CHOICES)
+    reference_procedure = models.CharField(max_length=150, blank=True)
     calibration_traceability = models.CharField(
         max_length=150,
         blank=True,
