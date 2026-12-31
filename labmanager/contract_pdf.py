@@ -72,9 +72,8 @@ def build_pdf(review):
                        [48, 40, 30, 32, 14, 22]))
 
     sign_off = [(label, first(key)) for label, key in (
-        ("Review Closed By", "cr_review_closed_by"), ("Review Closed On", "cr_review_closed_on"),
-        ("Job Logged By", "cr_job_logged_by"), ("Job Handed Over By", "cr_job_handed_over_by"),
-        ("Job Handled On", "cr_job_handled_on"))]
+        ("Reviewed By", "cr_reviewed_by"), ("Review Date", "cr_review_date"),
+    )]
     story += [Spacer(1, 4 * mm), table(sign_off, [60, 126], header=False)]
 
     buffer = BytesIO()

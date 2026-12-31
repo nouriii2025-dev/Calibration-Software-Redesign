@@ -59,7 +59,6 @@
 <div class="cr-section"><div class="cr-section-head"><h2>Sections to be Reviewed in the Contract</h2></div><div class="cr-scroll"><table class="cr-table"><thead><tr><th style="width:38%">Section</th><th style="width:18%">As per Offer &amp; PO</th><th style="width:15%">Status (A/R)</th><th>Remarks (if any)</th></tr></thead><tbody id="crReviewBody"></tbody></table></div></div>
 <div class="cr-section"><div class="cr-section-head">
     <h2>Instruments</h2>
-    <button type="button" class="btn small" id="crAdd">+ Add Instrument</button>
 </div>
 <div class="cr-scroll">
     <table class="cr-table">
@@ -72,7 +71,6 @@
                 <th>Model</th>
                 <th>Quantity</th>
                 <th>Status</th>
-                <th></th>
             </tr>
         </thead>
         <tbody id="crInst">
@@ -87,7 +85,6 @@
                     <option>Hold</option></select>
                     <input type="hidden" name="cr_instrument_line">
                 </td>
-                <td><button type="button" class="cr-remove" aria-label="Remove row">×</button></td>
             </tr>
         </tbody>
         <tfoot>
@@ -100,11 +97,9 @@
     </table>
 </div>
 </div>
-<div class="cr-foot"><div class="cr-field "><label>Review Closed By</label><input type="text" name="cr_review_closed_by" list="crPeople"></div>
-<div class="cr-field "><label>Review Closed On</label><input type="date" name="cr_review_closed_on" ></div>
-<div class="cr-field "><label>Job Logged By</label><input type="text" name="cr_job_logged_by" list="crPeople"></div>
-<div class="cr-field "><label>Job Handed Over By</label><input type="text" name="cr_job_handed_over_by" list="crPeople"></div>
-<div class="cr-field "><label>Job Handled On</label><input type="date" name="cr_job_handled_on" ></div>
+<div class="cr-foot"><div class="cr-field "><label>Reviewed By</label><input type="text" name="cr_reviewed_by" list="crPeople"></div>
+<div class="cr-field "><label>Review Date</label><input type="date" name="cr_review_date" ></div>
+
 </div>
 <datalist id="crPeople"><option value="Aniruddha"><option value="Sandya"><option value="Fazil"><option value="Neeraj"><option value="Faiz"><option value="Sarandas"><option value="Shibili"></datalist><datalist id="crPo"><option value="Verbal Confirmation"><option value="Email Confirmation"></datalist>
 <div class="cr-actions"><p class="cr-error" id="crError" role="alert"></p>

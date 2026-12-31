@@ -49,7 +49,7 @@
     <table class="line-items-table" id="line-items-table">
         <thead>
             <tr>
-                <th>Instrument</th><th>Model</th><th>Range</th><th>Unit</th><th>Quantity</th><th>Certificates</th><th>Assigned To</th>
+                <th>Instrument</th><th>Model</th><th>Instrument Range</th><th>Calibration Range</th><th>Unit</th><th>Quantity</th><th>Certificates</th><th>Assigned To</th>
                 <th>Calibration Points</th><th>Calibration Validity</th><th>Reference Procedure</th><th>Calibration Traceability</th>
                 <th>Pressure Media</th>
 
@@ -67,6 +67,13 @@
                         —
                     {% endif %}
                 </td>
+                <td>
+                    {% if li.calibration_range_from is not None and li.calibration_range_to is not None %}
+                        {{ li.calibration_range_from|floatformat:"-4" }} to {{ li.calibration_range_to|floatformat:"-4" }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
                 <td>{{ li.unit }}</td>
                 <td>{{ li.quantity }}</td>
                 <td>{{ li.certificate_range }}</td>
@@ -78,7 +85,7 @@
                 <td>{{ li.pressure_media|default:"—" }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="11" class="muted">No instruments added yet.</td></tr>
+            <tr><td colspan="13" class="muted">No instruments added yet.</td></tr>
             {% endfor %}
         </tbody>
     </table>

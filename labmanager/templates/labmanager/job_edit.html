@@ -120,7 +120,7 @@
         </div>
 
         <div>
-            <label>Instrument Selection</label>
+            <label>Instrument Type</label>
             <div style="max-height:150px; overflow-y:auto; border:1px solid #d0d5dd; border-radius:6px; padding:0.5rem 0.75rem;">
                 {{ job_form.instruments }}
             </div>
@@ -180,6 +180,7 @@
                         <th>Instrument</th>
                         <th>Model</th>
                         <th>Range</th>
+                        <th>Calibration Range</th>
                         <th>Unit</th>
                         <th>Quantity</th>
                         <th>Pressure Media</th>
@@ -233,6 +234,16 @@
 
                             </div>
 
+                        </td>
+
+                        <td>
+                            <div class="range-input">
+                                {{ form.calibration_range_from }}
+                                <span>to</span>
+                                {{ form.calibration_range_to }}
+                            </div>
+                            {% for error in form.calibration_range_from.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+                            {% for error in form.calibration_range_to.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
                         </td>
 
 
@@ -495,6 +506,14 @@
 
                 </div>
 
+            </td>
+
+            <td>
+                <div class="range-input">
+                    {{ line_item_formset.empty_form.calibration_range_from }}
+                    <span>to</span>
+                    {{ line_item_formset.empty_form.calibration_range_to }}
+                </div>
             </td>
 
             <td>

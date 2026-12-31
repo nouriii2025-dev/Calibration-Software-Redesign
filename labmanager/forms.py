@@ -35,6 +35,13 @@ class SignUpForm(UserCreationForm):
 
 class JobForm(forms.ModelForm):
 
+    scope_of_work = forms.ChoiceField(
+        label="Scope of Work",
+        choices=SCOPE_OF_WORK_CHOICES,
+        initial="Calibration",
+        required=False,
+    )
+
     class Meta:
         model = Job
 
@@ -52,12 +59,6 @@ class JobForm(forms.ModelForm):
         ]
 
         widgets = {
-            "scope_of_work": forms.TextInput(
-                attrs={
-                    "placeholder": "Enter scope of work"
-                }
-            ),
-
             "customer_address": forms.Textarea(
                 attrs={
                     "rows": 2,
@@ -88,9 +89,14 @@ class JobForm(forms.ModelForm):
         }
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        # Active instruments only, plus any already attached to this job
-        # (so a later-deactivated instrument doesn't silently disappear).
+        current = self.instance.scope_of_work
+        match = {v.lower(): v for v, _ in SCOPE_OF_WORK_CHOICES}.get(current.lower())
+        if self.instance.pk and match:
+            self.initial["scope_of_work"] = match
+        elif self.instance.pk:
+            self.fields["scope_of_work"].choices = (
+                [(current, current or "---------")] + SCOPE_OF_WORK_CHOICES
+            )
         qs = Instrument.objects.filter(is_active=True)
         if self.instance and self.instance.pk:
             qs = Instrument.objects.filter(
@@ -99,9 +105,7 @@ class JobForm(forms.ModelForm):
             )
         field = self.fields["instruments"]
         field.queryset = qs.order_by("name")
-        field.label = "Instrument Selection"
-
-        # Required for new jobs; old jobs with no instruments can still be edited.
+        field.label = "Instrument Type"
         field.required = not (
             self.instance
             and self.instance.pk
@@ -118,6 +122,8 @@ class JobLineItemForm(forms.ModelForm):
             "model",
             "range_from",
             "range_to",
+            "calibration_range_from",
+            "calibration_range_to",
             "unit",
             "quantity",
             "assigned_to",
@@ -136,6 +142,16 @@ class JobLineItemForm(forms.ModelForm):
             }),
 
             "range_to": forms.NumberInput(attrs={
+                "placeholder": "To",
+                "step": "any",
+            }),
+
+            "calibration_range_from": forms.NumberInput(attrs={
+                "placeholder": "From",
+                "step": "any",
+            }),
+
+            "calibration_range_to": forms.NumberInput(attrs={
                 "placeholder": "To",
                 "step": "any",
             }),

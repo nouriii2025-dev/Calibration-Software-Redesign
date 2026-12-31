@@ -74,6 +74,14 @@ LOCATION_CHOICES = [
     ("On-site", "On-site"),     
 ]
 
+SCOPE_OF_WORK_CHOICES = [
+    ("Calibration", "Calibration"),
+    ("Hydrotest", "Hydrotest"),
+    ("BMI", "BMI"),
+    ("Visual Dimension", "Visual Dimension"),
+    ("Functional Test", "Functional Test"),
+]
+
 class Job(models.Model):
     """A single calibration job created by a Lab Head. job_number and the
     pool of certificates are generated automatically from `quantity`."""
@@ -94,12 +102,14 @@ class Job(models.Model):
     location = models.CharField(
         max_length=200,
         blank=True,
-        choices=LOCATION_CHOICES
+        choices=LOCATION_CHOICES,
+        default="Lab"
     )
 
     scope_of_work = models.CharField(
         max_length=500,
-        blank=True
+        blank=True,
+        default="Calibration"
     )
     po_number = models.CharField(max_length=100)
     quantity = models.PositiveIntegerField(help_text="Total number of certificates for this job")
@@ -608,6 +618,8 @@ class JobLineItem(models.Model):
     model = models.CharField(max_length=150, blank=True)
     range_from = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     range_to = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    calibration_range_from = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    calibration_range_to = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     unit = models.CharField(max_length=50, blank=True, null=True, choices=UNIT_CHOICES)
     quantity = models.PositiveIntegerField(default=1)
     assigned_to = models.ForeignKey(User, on_delete=models.PROTECT,  related_name="assigned_line_items", limit_choices_to={"role": User.Role.TECHNICIAN},)
